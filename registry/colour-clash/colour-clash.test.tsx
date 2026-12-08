@@ -148,3 +148,16 @@ it('throws a clear error when an ink has no colour', async () => {
   await expect(render(<ColourClash inks={['cyan', 'magenta']} seed={1} />)).rejects.toThrow(/no colour for "cyan", "magenta"/);
   await expect(render(<ColourClash inks={['cyan', 'magenta']} inkColors={{ cyan: '#0AA', magenta: '#A0A' }} seed={1} />)).resolves.toBeTruthy();
 });
+
+it('an inline round literal does not restart the round when the parent re-renders', async () => {
+  const answer = jest.fn();
+  const view = await render(<ColourClash round={{ ...R }} haptics={false} onAnswer={answer} />);
+  await act(async () => {
+    fireEvent.press(screen.getByText('Blue'));
+  });
+  await act(async () => {
+    view.rerender(<ColourClash round={{ ...R }} haptics={false} onAnswer={answer} />);
+  });
+  expect(screen.getByText(/^Right/)).toBeTruthy();
+  expect(answer).toHaveBeenCalledTimes(1);
+});

@@ -110,7 +110,10 @@ function Cell({ lit, state, index, size, disabled, label, theme, onPress }: { li
  */
 function useRound(given: MemoryRound | undefined, options: MemoryRoundOptions): MemoryRound | null {
   const { seed, size, count, showMs } = options;
-  const fixed = useMemo(() => (given ? assertRound(given) : seed !== undefined ? createMemoryRound({ seed, size, count, showMs }) : null), [given, seed, size, count, showMs]);
+  // Keyed on content, so an inline round={{ … }} does not restart the round on every render.
+  const givenKey = given ? JSON.stringify(given) : '';
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const fixed = useMemo(() => (given ? assertRound(given) : seed !== undefined ? createMemoryRound({ seed, size, count, showMs }) : null), [givenKey, seed, size, count, showMs]);
   const [random, setRandom] = useState<MemoryRound | null>(null);
   useEffect(() => {
     if (fixed) return;

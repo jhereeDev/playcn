@@ -14,6 +14,24 @@
       "type": "registry:component",
       "title": "Colour clash",
       "description": "A colour's name printed in another colour's ink. Name the ink before reading wins. Reaction time, optional time limit, custom inks."
+    },
+    {
+      "name": "odd-one-out",
+      "type": "registry:component",
+      "title": "Odd one out",
+      "description": "A row of shapes where exactly one differs by shape, ink or fill. Always one fair answer, with the reason shown."
+    },
+    {
+      "name": "quiz-card",
+      "type": "registry:component",
+      "title": "Quiz card",
+      "description": "Your question as multiple choice or typed. Typed answers forgive case, accents and small typos; strict on numbers."
+    },
+    {
+      "name": "what-comes-next",
+      "type": "registry:component",
+      "title": "What comes next",
+      "description": "Number series and shape patterns with the last one missing. Near-miss choices and the rule said plainly."
     }
   ]
 }

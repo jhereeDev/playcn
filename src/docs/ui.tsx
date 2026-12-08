@@ -4,7 +4,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { Link } from 'expo-router';
 import Head from 'expo-router/head';
-import { useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -19,13 +19,16 @@ const COMPONENTS_JSON = `{
   "style": "new-york",
   "rsc": false,
   "tsx": true,
-  "tailwind": { "config": "", "css": "", "baseColor": "neutral", "cssVariables": false },
+  "tailwind": { "config": "", "css": "", "baseColor": "neutral", "cssVariables": true },
   "aliases": { "components": "@/components", "utils": "@/lib/utils", "ui": "@/components/ui", "lib": "@/lib", "hooks": "@/hooks" }
 }`;
 
 export const COMPONENTS = [
   { slug: 'memory-grid', title: 'Memory grid', blurb: 'Squares light up and go dark. Tap the ones that were lit.' },
   { slug: 'colour-clash', title: 'Colour clash', blurb: "A colour's name in another colour's ink. Name the ink before reading wins." },
+  { slug: 'odd-one-out', title: 'Odd one out', blurb: 'One shape differs by its shape, ink or fill. Always exactly one fair answer.' },
+  { slug: 'what-comes-next', title: 'What comes next', blurb: 'Number series and shape patterns with the last one missing.' },
+  { slug: 'quiz-card', title: 'Quiz card', blurb: 'Your question, as multiple choice or typed. Typed answers forgive small slips.' },
 ] as const;
 
 function Copy({ text, label }: { text: string; label: string }) {
@@ -87,14 +90,14 @@ export function Page({ title, description, children }: { title: string; descript
         <meta name="description" content={description} />
       </Head>
       <ScrollView contentContainerStyle={{ padding: 24, gap: 16, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', rowGap: 10 }}>
           <Link href="/" asChild>
             <Pressable accessibilityRole="link" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: t.accent, borderBottomWidth: 4, borderBottomColor: t.accentEdge }} />
               <Text style={{ color: t.text, fontSize: 20, fontWeight: '900' }}>playcn</Text>
             </Pressable>
           </Link>
-          <View style={{ flexDirection: 'row', gap: 16 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 6 }}>
             {COMPONENTS.map((c) => (
               <Link key={c.slug} href={`/${c.slug}`} style={{ color: t.muted, fontSize: 14, fontWeight: '700' }}>
                 {c.title}
@@ -147,9 +150,10 @@ export function Install({ slug, files }: { slug: string; files: string[] }) {
       <P small>
         The first line writes {files.join(', ')} to playcn/ in your components folder. The second adds the four libraries it uses at the versions your Expo SDK expects; most Expo apps already have them. No Tailwind needed.
       </P>
-      <P small>Already installed another playcn component? The CLI asks whether to overwrite theme.ts. It is the same file, so either answer works, unless you edited yours.</P>
+      <P small>Already installed another playcn component? The CLI asks whether to overwrite shared files such as theme.ts. They are the same files, so either answer works, unless you edited yours.</P>
       <P small>First time using the shadcn CLI in this app? Save this as components.json in the project root:</P>
       <Code copy={COMPONENTS_JSON}>{COMPONENTS_JSON}</Code>
+      <P small>Keep cssVariables set to true. With false, the CLI rewrites every string in the files as if it were Tailwind classes, which breaks the SVG shapes and icons.</P>
     </>
   );
 }
@@ -171,4 +175,33 @@ export function Props({ rows }: { rows: [string, string, string][] }) {
       </View>
     </>
   );
+}
+
+/**
+ * A demo's round counter with at most one pending auto-advance. `onNext` runs on every advance, timed or not. Next, a reset and leaving the page all cancel it,
+ * so a stale timer never skips the round on screen.
+ */
+export function useRounds(onNext?: () => void) {
+  const [round, setRound] = useState(0);
+  const hook = useRef(onNext);
+  hook.current = onNext;
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancel = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  }, []);
+  useEffect(() => cancel, [cancel]);
+  const next = useCallback(() => {
+    cancel();
+    hook.current?.();
+    setRound((n) => n + 1);
+  }, [cancel]);
+  const later = useCallback(
+    (ms: number) => {
+      cancel();
+      timer.current = setTimeout(next, ms);
+    },
+    [cancel, next],
+  );
+  return { round, next, later, cancel };
 }

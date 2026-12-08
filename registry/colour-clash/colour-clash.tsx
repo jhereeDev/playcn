@@ -112,8 +112,10 @@ function Choice({ label, tone, disabled, theme, onPressIn, onPress }: { label: s
 function useRound(given: ClashRound | undefined, options: ClashRoundOptions): ClashRound | null {
   const { seed, inks, ask, choices, matchChance } = options;
   const inkKey = inks?.join('|');
+  // Keyed on content, so an inline round={{ … }} does not restart the round on every render.
+  const givenKey = given ? JSON.stringify(given) : '';
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const fixed = useMemo(() => (given ? assertRound(given) : seed !== undefined ? createClashRound({ seed, inks, ask, choices, matchChance }) : null), [given, seed, inkKey, ask, choices, matchChance]);
+  const fixed = useMemo(() => (given ? assertRound(given) : seed !== undefined ? createClashRound({ seed, inks, ask, choices, matchChance }) : null), [givenKey, seed, inkKey, ask, choices, matchChance]);
   const [random, setRandom] = useState<ClashRound | null>(null);
   useEffect(() => {
     if (fixed) return;

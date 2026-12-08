@@ -134,3 +134,21 @@ it('throws a clear error for a round that cannot be played', async () => {
   jest.spyOn(console, 'error').mockImplementation(() => {});
   await expect(render(<MemoryGrid round={{ size: 2, lit: [], showMs: 1 }} screenReader={false} />)).rejects.toThrow(/invalid round/);
 });
+
+it('an inline round literal does not restart the round when the parent re-renders', async () => {
+  const done = jest.fn();
+  const view = await render(<MemoryGrid round={{ size: 2, lit: [0, 3], showMs: 500 }} screenReader={false} haptics={false} onComplete={done} />);
+  await toRecall();
+  await act(async () => {
+    fireEvent.press(cell(1, 1));
+  });
+  await act(async () => {
+    view.rerender(<MemoryGrid round={{ size: 2, lit: [0, 3], showMs: 500 }} screenReader={false} haptics={false} onComplete={done} />);
+  });
+  await act(async () => {
+    fireEvent.press(cell(2, 2));
+    jest.advanceTimersByTime(300);
+  });
+  expect(done).toHaveBeenCalledTimes(1);
+  expect(done.mock.calls[0][0]).toMatchObject({ correct: true });
+});

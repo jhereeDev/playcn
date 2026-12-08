@@ -11,6 +11,9 @@ Docs and live demo: https://playcn.scalelabsai.dev
 |---|---|
 | Memory grid | Squares light up, a fuse burns down, they go dark. Tap the ones that were lit. |
 | Colour clash | A colour's name printed in another colour's ink. Name the ink before reading wins. |
+| Odd one out | A row of shapes; exactly one differs by shape, ink or fill. Always one fair answer, with the reason. |
+| What comes next | Number series and shape patterns with the last one missing. Near-miss choices, the rule said after. |
+| Quiz card | Your question as multiple choice or typed. Typed answers forgive case, accents and small typos. |
 
 More are coming, one at a time.
 
@@ -33,16 +36,20 @@ Expo app:
   "style": "new-york",
   "rsc": false,
   "tsx": true,
-  "tailwind": { "config": "", "css": "", "baseColor": "neutral", "cssVariables": false },
+  "tailwind": { "config": "", "css": "", "baseColor": "neutral", "cssVariables": true },
   "aliases": { "components": "@/components", "utils": "@/lib/utils", "ui": "@/components/ui", "lib": "@/lib", "hooks": "@/hooks" }
 }
 ```
 
-Every component ships the same `theme.ts`. Installing a second one, the CLI asks whether to overwrite it: either
-answer is fine, unless you edited your copy, in which case say no.
+Keep `cssVariables: true`. With `false`, the CLI rewrites every string literal as if it were Tailwind classes
+(it removes repeated words), which breaks SVG paths and view boxes.
 
-Swap `memory-grid` for `colour-clash` in the URL for the other component. Or skip the CLI: copy the three files
-from `registry/<component>/` into one folder.
+Every component ships the same `theme.ts`, and the shape games (odd one out, what comes next) the same `glyphs.ts`
+and `glyph.tsx`. Installing a second one, the CLI asks whether to overwrite them: either answer is fine, unless you
+edited your copy, in which case say no. The build refuses to publish copies that differ.
+
+Swap `memory-grid` in the URL for `colour-clash`, `odd-one-out`, `what-comes-next` or `quiz-card`. Or skip the
+CLI: copy the files in `registry/<component>/` (not the tests) into one folder.
 
 ## Use
 

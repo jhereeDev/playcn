@@ -24,7 +24,8 @@ export function Spot() {
 }`;
 
 const PROPS: [string, string, string][] = [
-  ['onAnswer', '(result) => void', 'Called once per round: correct, picked and answer (indexes), and ms from the shapes appearing to the finger going down.'],
+  ['onAnswer', '(result) => void', 'Called once per round: correct, picked and answer (indexes; picked is null on a timeout), timedOut, and ms from the shapes appearing to the finger going down.'],
+  ['timeLimitMs', 'number', 'Time to answer before it counts as a miss; shows a fuse. Default: no limit.'],
   ['count', 'number', 'How many shapes, 3 to 6. Default 4.'],
   ['traits', "('shape' | 'ink' | 'fill')[]", 'What may make the odd one odd. Default all three.'],
   ['shapes', 'Shape[]', 'Shapes to draw from: circle, square, triangle, diamond, star, hexagon, cross. Default all.'],
@@ -77,7 +78,7 @@ export default function OddOneOutPage() {
         />
       </Stage>
       <P small>Ink is one of the three traits, so some rounds turn on colour alone. Pass traits={"{['shape', 'fill']}"} for players who cannot tell the inks apart. Screen readers hear each shape by name: "solid blue star".</P>
-      <Install slug="odd-one-out" files={['odd-one-out.tsx', 'odd-one-out.logic.ts', 'glyphs.ts', 'glyph.tsx', 'theme.ts']} />
+      <Install slug="odd-one-out" files={['odd-one-out.tsx', 'odd-one-out.logic.ts', 'glyphs.ts', 'glyph.tsx', 'answer-clock.tsx', 'theme.ts']} />
       <H2>Use</H2>
       <Code copy={USAGE}>{USAGE}</Code>
       <Props rows={PROPS} />

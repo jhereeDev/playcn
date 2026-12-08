@@ -29,6 +29,7 @@ export const COMPONENTS = [
   { slug: 'odd-one-out', title: 'Odd one out', blurb: 'One shape differs by its shape, ink or fill. Always exactly one fair answer.' },
   { slug: 'what-comes-next', title: 'What comes next', blurb: 'Number series and shape patterns with the last one missing.' },
   { slug: 'quiz-card', title: 'Quiz card', blurb: 'Your question, as multiple choice or typed. Typed answers forgive small slips.' },
+  { slug: 'game-session', title: 'Game session', blurb: 'Any game as a run of rounds: progress, streak and a summary. Mix games into a warm-up.' },
 ] as const;
 
 function Copy({ text, label }: { text: string; label: string }) {

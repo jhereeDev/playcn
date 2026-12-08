@@ -37,11 +37,12 @@ export interface QuizRoundOptions {
 
 export interface QuizResult {
   correct: boolean;
-  /** The choice tapped or the text typed. */
-  given: string;
+  /** The choice tapped or the text typed; null if time ran out. */
+  given: string | null;
   answer: string;
-  /** Milliseconds from the question appearing to the answer. */
+  /** Milliseconds from the question appearing to the answer; the limit itself on a timeout. */
   ms: number;
+  timedOut: boolean;
 }
 
 /** A small, fast seeded random number generator (mulberry32). Returns numbers in [0, 1). */
@@ -228,7 +229,7 @@ export function assertRound(round: QuizRound): QuizRound {
   return round;
 }
 
-export function scoreQuiz(round: QuizRound, given: string, ms: number): QuizResult {
-  const correct = round.mode === 'choice' ? given === round.answer : matches(given, round.answer, round.also);
-  return { correct, given, answer: round.answer, ms: Math.max(0, Math.round(ms)) };
+export function scoreQuiz(round: QuizRound, given: string | null, ms: number): QuizResult {
+  const correct = given !== null && (round.mode === 'choice' ? given === round.answer : matches(given, round.answer, round.also));
+  return { correct, given, answer: round.answer, ms: Math.max(0, Math.round(ms)), timedOut: given === null };
 }

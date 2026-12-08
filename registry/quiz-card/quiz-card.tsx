@@ -1,15 +1,16 @@
 // playcn · quiz card. One question you write, played as multiple choice or typed. Typed answers forgive small
 // slips; the card shows right or wrong, the answer, and your line on why.
 //
-// Copy this file, quiz-card.logic.ts and theme.ts into the same folder. Needs react-native-reanimated (with
+// Copy this file, quiz-card.logic.ts, answer-clock.tsx and theme.ts into the same folder. Needs react-native-reanimated (with
 // react-native-worklets), react-native-svg and expo-haptics. MIT licence, https://playcn.scalelabsai.dev
 
 import * as Haptics from 'expo-haptics';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Platform, Pressable, Text, TextInput, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
+import { Fuse, useAnswerClock } from './answer-clock';
 import { assertRound, createQuizRound, normalize, scoreQuiz, type QuizMode, type QuizQuestion, type QuizResult, type QuizRound } from './quiz-card.logic';
 import { usePlaycnTheme, type PlaycnScheme, type PlaycnTheme } from './theme';
 
@@ -24,8 +25,10 @@ export interface QuizCardProps {
   choices?: number;
   /** Same seed, same order of choices. Default random. */
   seed?: number;
-  /** Called once per question, with the choice or the typed text. */
+  /** Called once per question, with the choice or the typed text, or when time runs out. */
   onAnswer?: (result: QuizResult) => void;
+  /** Milliseconds to answer before it counts as a miss; shows a fuse. Default: no limit. */
+  timeLimitMs?: number;
   /** Placeholder for the typed answer. Default "Type your answer". */
   placeholder?: string;
   /** Colours laid over the light or dark theme. */
@@ -38,7 +41,6 @@ export interface QuizCardProps {
 }
 
 const SPRING = { damping: 14, stiffness: 220, mass: 0.7 } as const;
-const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 function Mark({ kind, size, color }: { kind: 'tick' | 'cross'; size: number; color: string }) {
   return (
@@ -111,72 +113,70 @@ function Option({ label, tone, disabled, theme, onPressIn, onPress }: { label: s
 function useRound(given: QuizRound | undefined, question: QuizQuestion | undefined, mode: QuizMode | undefined, choices: number | undefined, seed: number | undefined): QuizRound | null {
   const givenKey = given ? JSON.stringify(given) : '';
   const questionKey = question ? JSON.stringify(question) : '';
-  const settled = !question || seed !== undefined || mode === 'type' || !(question.wrong?.length);
   const fixed = useMemo(() => {
-    if (given) return assertRound(given);
-    if (!question) throw new Error('playcn QuizCard: pass a question or a round');
-    return settled ? createQuizRound(question, { mode, choices, seed }) : null;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (givenKey) return assertRound(JSON.parse(givenKey) as QuizRound);
+    if (!questionKey) throw new Error('playcn QuizCard: pass a question or a round');
+    const q = JSON.parse(questionKey) as QuizQuestion;
+    const settled = seed !== undefined || mode === 'type' || !q.wrong?.length;
+    return settled ? createQuizRound(q, { mode, choices, seed }) : null;
   }, [givenKey, questionKey, mode, choices, seed]);
   const [random, setRandom] = useState<{ key: string; round: QuizRound } | null>(null);
   const key = `${questionKey}/${mode}/${choices}`;
   useEffect(() => {
-    if (fixed || !question) return;
-    setRandom({ key, round: createQuizRound(question, { mode, choices }) });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fixed, key]);
+    if (fixed || !questionKey) return;
+    setRandom({ key, round: createQuizRound(JSON.parse(questionKey) as QuizQuestion, { mode, choices }) });
+  }, [fixed, key, questionKey, mode, choices]);
   return fixed ?? (random?.key === key ? random.round : null);
 }
 
-export function QuizCard({ question, round: given, mode, choices, seed, onAnswer, placeholder = 'Type your answer', theme: overrides, scheme, haptics = true, style }: QuizCardProps) {
+export function QuizCard({ question, round: given, mode, choices, seed, onAnswer, timeLimitMs, placeholder = 'Type your answer', theme: overrides, scheme, haptics = true, style }: QuizCardProps) {
   const t = usePlaycnTheme(overrides, scheme);
   const round = useRound(given, question, mode, choices, seed);
-  const [result, setResult] = useState<QuizResult | null>(null);
+  // A result belongs to its round, so the first render of a new round never draws the last one's.
+  const [answered, setAnswered] = useState<{ round: QuizRound; result: QuizResult } | null>(null);
+  const result = answered && answered.round === round ? answered.result : null;
   const [typed, setTyped] = useState('');
-  const lockRef = useRef(false);
-  const startRef = useRef(0);
-  const downRef = useRef<number | null>(null);
-  const latest = useRef({ onAnswer, haptics });
-  latest.current = { onAnswer, haptics };
-
+  const clock = useAnswerClock(round, timeLimitMs);
   const feel = (kind: 'tap' | 'right' | 'wrong') => {
-    if (!latest.current.haptics || Platform.OS === 'web') return;
+    if (!haptics || Platform.OS === 'web') return;
     if (kind === 'tap') Haptics.selectionAsync().catch(() => {});
     else Haptics.notificationAsync(kind === 'right' ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error).catch(() => {});
   };
 
-  // A new round unlocks, clears and starts the clock. Nothing else does.
-  useEffect(() => {
+  /** The one way a question ends: a choice, a check, or the deadline (null). */
+  const finish = (answer: string | null) => {
     if (!round) return;
-    lockRef.current = false;
-    downRef.current = null;
-    setResult(null);
+    const ended = clock.end(answer === null);
+    if (!ended) return;
+    const res = scoreQuiz(round, ended.timedOut ? null : answer, ended.ms);
+    setAnswered({ round, result: res });
+    feel(res.correct ? 'right' : 'wrong');
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(res.correct ? 'Right' : `${res.timedOut ? 'Time' : 'Wrong'}. The answer is ${round.answer}`);
+    onAnswer?.(res);
+  };
+
+  // A new question clears the typed text.
+  useEffect(() => {
     setTyped('');
-    startRef.current = now();
   }, [round]);
+  // The deadline passed with no answer. Running again is harmless: the clock ends a round only once.
+  useEffect(() => {
+    if (clock.expired) finish(null);
+  }, [clock.expired, finish]);
 
   if (!round) return <View style={[{ alignSelf: 'stretch', minHeight: 260 }, style]} />;
-
-  const finish = (given: string) => {
-    if (lockRef.current) return;
-    lockRef.current = true;
-    const res = scoreQuiz(round, given, (downRef.current ?? now()) - startRef.current);
-    setResult(res);
-    feel(res.correct ? 'right' : 'wrong');
-    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(res.correct ? 'Right' : `Wrong. The answer is ${round.answer}`);
-    latest.current.onAnswer?.(res);
-  };
 
   const done = result !== null;
   const canCheck = !done && normalize(typed).length > 0;
   const check = () => {
     if (!canCheck) return;
     feel('tap');
-    downRef.current = now();
+    clock.press();
     finish(typed);
   };
   // A typed answer that passed on its forgiving match, not as written: show the spelling it was matched to.
-  const spelled = done && result.correct && round.mode === 'type' && normalize(result.given) !== normalize(round.answer) && !round.also.some((a) => normalize(a) === normalize(result.given));
+  const givenText = result?.given ?? '';
+  const spelled = done && result.correct && round.mode === 'type' && normalize(givenText) !== normalize(round.answer) && !round.also.some((a) => normalize(a) === normalize(givenText));
   const heading = { color: t.text, fontSize: 17, fontWeight: '700' as const, textAlign: 'center' as const };
 
   return (
@@ -196,9 +196,7 @@ export function QuizCard({ question, round: given, mode, choices, seed, onAnswer
               tone={!done ? 'plain' : option === round.answer ? 'right' : option === result?.given ? 'wrong' : 'faded'}
               disabled={done}
               theme={t}
-              onPressIn={() => {
-                downRef.current = now();
-              }}
+              onPressIn={clock.press}
               onPress={() => {
                 feel('tap');
                 finish(option);
@@ -244,13 +242,14 @@ export function QuizCard({ question, round: given, mode, choices, seed, onAnswer
         </View>
       )}
 
+      {timeLimitMs && timeLimitMs > 0 ? <Fuse fuse={clock.fuse} done={done} theme={t} /> : null}
       <View style={{ minHeight: 48, justifyContent: 'center' }}>
         {done ? (
           <Animated.View entering={FadeIn.duration(160)} style={{ gap: 4 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
               <Mark kind={result.correct ? 'tick' : 'cross'} size={20} color={result.correct ? t.right : t.wrong} />
               <Text accessibilityLiveRegion="polite" style={heading}>
-                {result.correct ? 'Right' : round.mode === 'type' ? `Not quite. It's ${round.answer}.` : 'Not quite'}
+                {result.correct ? 'Right' : result.timedOut ? `Time's up. It's ${round.answer}.` : round.mode === 'type' ? `Not quite. It's ${round.answer}.` : 'Not quite'}
               </Text>
             </View>
             {spelled ? <Text style={{ color: t.muted, fontSize: 14, textAlign: 'center' }}>Spelled {round.answer}.</Text> : null}

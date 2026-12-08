@@ -1,16 +1,17 @@
 // playcn · odd one out. A row of shapes; exactly one differs from the rest by its shape, its ink or its fill. One
 // tap answers the round, which then shows which it was and why, and reports how fast.
 //
-// Copy this file, odd-one-out.logic.ts, glyphs.ts, glyph.tsx and theme.ts into the same folder. Needs
+// Copy this file, odd-one-out.logic.ts, glyphs.ts, glyph.tsx, answer-clock.tsx and theme.ts into the same folder. Needs
 // react-native-reanimated (with react-native-worklets), react-native-svg and expo-haptics.
 // MIT licence, https://playcn.scalelabsai.dev
 
 import * as Haptics from 'expo-haptics';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Platform, Pressable, Text, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
+import { Fuse, useAnswerClock } from './answer-clock';
 import { GLYPH_INK_COLORS, GlyphShape, inkColorFor, missingInks, type InkColor } from './glyph';
 import { glyphKey, glyphName } from './glyphs';
 import { assertRound, createOddRound, explain, scoreOdd, type OddResult, type OddRound, type OddRoundOptions } from './odd-one-out.logic';
@@ -19,8 +20,10 @@ import { usePlaycnScheme, usePlaycnTheme, type PlaycnScheme, type PlaycnTheme } 
 export interface OddOneOutProps extends OddRoundOptions {
   /** Play this exact round instead of making one. Change it (or the `key`) to start a new round. */
   round?: OddRound;
-  /** Called once per round, on the first tap. */
+  /** Called once per round: on the first tap, or when time runs out. */
   onAnswer?: (result: OddResult) => void;
+  /** Milliseconds to answer before it counts as a miss; shows a fuse. Default: no limit. */
+  timeLimitMs?: number;
   /** Colour for each ink name. Required for any ink not in the defaults; a missing one throws. */
   inkColors?: Record<string, InkColor>;
   /** The question above the shapes. Default "Which one is the odd one out?". */
@@ -35,7 +38,6 @@ export interface OddOneOutProps extends OddRoundOptions {
 }
 
 const SPRING = { damping: 14, stiffness: 220, mass: 0.7 } as const;
-const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 function Mark({ kind, size, color }: { kind: 'tick' | 'cross'; size: number; color: string }) {
   return (
@@ -112,21 +114,22 @@ function Tile({ label, tone, width, disabled, theme, children, onPressIn, onPres
 /** A given round or a seed is used straight away; otherwise the random round is made after mount (no hydration mismatch). */
 function useRound(given: OddRound | undefined, options: OddRoundOptions): OddRound | null {
   const { seed, count, traits, shapes, inks } = options;
-  const key = [traits?.join('|'), shapes?.join('|'), inks?.join('|')].join('/');
-  // Keyed on content, so an inline round={{ … }} does not restart the round on every render.
+  // Keyed on content, so inline literals (round={{ … }}, inks={[…]}) do not restart the round on every render.
   const givenKey = given ? JSON.stringify(given) : '';
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const fixed = useMemo(() => (given ? assertRound(given) : seed !== undefined ? createOddRound({ seed, count, traits, shapes, inks }) : null), [givenKey, seed, count, key]);
+  const optionKey = JSON.stringify({ count, traits, shapes, inks });
+  const fixed = useMemo(() => {
+    if (givenKey) return assertRound(JSON.parse(givenKey) as OddRound);
+    return seed !== undefined ? createOddRound({ ...(JSON.parse(optionKey) as OddRoundOptions), seed }) : null;
+  }, [givenKey, optionKey, seed]);
   const [random, setRandom] = useState<OddRound | null>(null);
   useEffect(() => {
     if (fixed) return;
-    setRandom(createOddRound({ count, traits, shapes, inks }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fixed, count, key]);
+    setRandom(createOddRound(JSON.parse(optionKey) as OddRoundOptions));
+  }, [fixed, optionKey]);
   return fixed ?? random;
 }
 
-export function OddOneOut({ round: given, seed, count, traits, shapes, inks, onAnswer, inkColors, prompt = 'Which one is the odd one out?', theme: overrides, scheme: forced, haptics = true, style }: OddOneOutProps) {
+export function OddOneOut({ round: given, seed, count, traits, shapes, inks, onAnswer, timeLimitMs, inkColors, prompt = 'Which one is the odd one out?', theme: overrides, scheme: forced, haptics = true, style }: OddOneOutProps) {
   const t = usePlaycnTheme(overrides, forced);
   const scheme = usePlaycnScheme(forced);
   const round = useRound(given, { seed, count, traits, shapes, inks });
@@ -134,27 +137,32 @@ export function OddOneOut({ round: given, seed, count, traits, shapes, inks, onA
   const missing = missingInks([...(inks ?? []), ...(round ? round.items.map((g) => g.ink) : [])], colors);
   if (missing.length) throw new Error(`playcn OddOneOut: no colour for ${missing.map((m) => `"${m}"`).join(', ')}. Pass inkColors={{ ${missing[0]}: '#hex' }}.`);
 
-  const [result, setResult] = useState<OddResult | null>(null);
-  const lockRef = useRef(false);
-  const startRef = useRef(0);
-  const downRef = useRef<number | null>(null);
-  const latest = useRef({ onAnswer, haptics });
-  latest.current = { onAnswer, haptics };
-
+  // A result belongs to its round, so the first render of a new round never draws the last one's.
+  const [answered, setAnswered] = useState<{ round: OddRound; result: OddResult } | null>(null);
+  const result = answered && answered.round === round ? answered.result : null;
+  const clock = useAnswerClock(round, timeLimitMs);
   const feel = (kind: 'tap' | 'right' | 'wrong') => {
-    if (!latest.current.haptics || Platform.OS === 'web') return;
+    if (!haptics || Platform.OS === 'web') return;
     if (kind === 'tap') Haptics.selectionAsync().catch(() => {});
     else Haptics.notificationAsync(kind === 'right' ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error).catch(() => {});
   };
 
-  // A new round unlocks, clears and starts the clock. Nothing else does.
-  useEffect(() => {
+  /** The one way a round ends: a tap, or the deadline (picked null). */
+  const finish = (picked: number | null) => {
     if (!round) return;
-    lockRef.current = false;
-    downRef.current = null;
-    setResult(null);
-    startRef.current = now();
-  }, [round]);
+    const ended = clock.end(picked === null);
+    if (!ended) return;
+    const res = scoreOdd(round, ended.timedOut ? null : picked, ended.ms);
+    setAnswered({ round, result: res });
+    feel(res.correct ? 'right' : 'wrong');
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(res.correct ? 'Right' : `${res.timedOut ? 'Time' : 'Wrong'}. It was the ${glyphName(round.items[round.answer])}`);
+    onAnswer?.(res);
+  };
+
+  // The deadline passed with no answer. Running again is harmless: the clock ends a round only once.
+  useEffect(() => {
+    if (clock.expired) finish(null);
+  }, [clock.expired, finish]);
 
   if (!round) return <View style={[{ alignSelf: 'stretch', minHeight: 280 }, style]} />;
 
@@ -166,14 +174,8 @@ export function OddOneOut({ round: given, seed, count, traits, shapes, inks, onA
   const heading = { color: t.text, fontSize: 17, fontWeight: '700' as const, textAlign: 'center' as const };
 
   const choose = (i: number) => {
-    if (lockRef.current) return;
-    lockRef.current = true;
-    feel('tap');
-    const res = scoreOdd(round, i, (downRef.current ?? now()) - startRef.current);
-    setResult(res);
-    feel(res.correct ? 'right' : 'wrong');
-    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(res.correct ? 'Right' : `Wrong. It was the ${glyphName(round.items[round.answer])}`);
-    latest.current.onAnswer?.(res);
+    if (!done) feel('tap');
+    finish(i);
   };
 
   return (
@@ -192,9 +194,7 @@ export function OddOneOut({ round: given, seed, count, traits, shapes, inks, onA
               width={width}
               disabled={done}
               theme={t}
-              onPressIn={() => {
-                downRef.current = now();
-              }}
+              onPressIn={clock.press}
               onPress={() => choose(i)}
             >
               <GlyphShape glyph={g} size={cols === 2 ? 64 : 52} color={inkColorFor(colors, g.ink, scheme) ?? t.text} />
@@ -202,11 +202,12 @@ export function OddOneOut({ round: given, seed, count, traits, shapes, inks, onA
           );
         })}
       </View>
+      {timeLimitMs && timeLimitMs > 0 ? <Fuse fuse={clock.fuse} done={done} theme={t} /> : null}
       <View style={{ minHeight: 44, justifyContent: 'center' }}>
         {done ? (
           <Animated.View entering={FadeIn.duration(160)} style={{ gap: 2 }}>
             <Text accessibilityLiveRegion="polite" style={heading}>
-              {result?.correct ? `Right · ${((result?.ms ?? 0) / 1000).toFixed(2)}s` : 'Not quite'}
+              {result?.correct ? `Right · ${((result?.ms ?? 0) / 1000).toFixed(2)}s` : result?.timedOut ? "Time's up" : 'Not quite'}
             </Text>
             <Text style={{ color: t.muted, fontSize: 14, textAlign: 'center' }}>{explain(round)}</Text>
           </Animated.View>

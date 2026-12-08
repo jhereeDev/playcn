@@ -35,11 +35,12 @@ export interface SequenceRoundOptions {
 
 export interface SequenceResult {
   correct: boolean;
-  /** Index of the choice tapped. */
-  picked: number;
+  /** Index of the choice tapped, or null if time ran out. */
+  picked: number | null;
   answer: number;
-  /** Milliseconds from the round appearing to the finger going down. */
+  /** Milliseconds from the round appearing to the finger going down; the limit itself on a timeout. */
   ms: number;
+  timedOut: boolean;
 }
 
 const finite = (n: number | undefined) => (typeof n === 'number' && Number.isFinite(n) ? n : undefined);
@@ -179,6 +180,6 @@ export function assertRound<R extends SequenceRound>(round: R): R {
   return round;
 }
 
-export function scoreSequence(round: SequenceRound, picked: number, ms: number): SequenceResult {
-  return { correct: picked === round.answer, picked, answer: round.answer, ms: Math.max(0, Math.round(ms)) };
+export function scoreSequence(round: SequenceRound, picked: number | null, ms: number): SequenceResult {
+  return { correct: picked === round.answer, picked, answer: round.answer, ms: Math.max(0, Math.round(ms)), timedOut: picked === null };
 }

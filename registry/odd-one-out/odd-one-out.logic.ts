@@ -28,11 +28,12 @@ export interface OddRoundOptions {
 
 export interface OddResult {
   correct: boolean;
-  /** Index the player picked. */
-  picked: number;
+  /** Index the player picked, or null if time ran out. */
+  picked: number | null;
   answer: number;
-  /** Milliseconds from the round appearing to the finger going down. */
+  /** Milliseconds from the round appearing to the finger going down; the limit itself on a timeout. */
   ms: number;
+  timedOut: boolean;
 }
 
 const FILL_VALUES: readonly Fill[] = ['solid', 'outline'];
@@ -125,8 +126,8 @@ export function assertRound(round: OddRound): OddRound {
   return round;
 }
 
-export function scoreOdd(round: OddRound, picked: number, ms: number): OddResult {
-  return { correct: picked === round.answer, picked, answer: round.answer, ms: Math.max(0, Math.round(ms)) };
+export function scoreOdd(round: OddRound, picked: number | null, ms: number): OddResult {
+  return { correct: picked === round.answer, picked, answer: round.answer, ms: Math.max(0, Math.round(ms)), timedOut: picked === null };
 }
 
 /** One line on why, for after the answer: "The others are all stars." */

@@ -90,3 +90,36 @@ it('throws clearly without a question or with a bad round', async () => {
   await expect(render(<QuizCard />)).rejects.toThrow(/pass a question or a round/);
   await expect(render(<QuizCard round={{ ...C, options: ['Mars'] }} />)).rejects.toThrow(/invalid round/);
 });
+
+describe('time limit', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('a typed question times out, locks the field and shows the answer', async () => {
+    const answer = jest.fn();
+    await render(<QuizCard question={{ prompt: 'Capital of Peru?', answer: 'Lima' }} timeLimitMs={5000} haptics={false} onAnswer={answer} />);
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText('Your answer'), 'Lim');
+      jest.advanceTimersByTime(5000);
+    });
+    expect(answer).toHaveBeenCalledTimes(1);
+    expect(answer.mock.calls[0][0]).toMatchObject({ correct: false, given: null, timedOut: true, ms: 5000 });
+    expect(screen.getByText("Time's up. It's Lima.")).toBeTruthy();
+    expect(screen.getByLabelText('Your answer').props.editable).toBe(false);
+  });
+
+  it('a choice in time beats the clock and the timer never fires afterwards', async () => {
+    const answer = jest.fn();
+    await render(<QuizCard round={C} timeLimitMs={3000} haptics={false} onAnswer={answer} />);
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+      fireEvent(screen.getByText('Jupiter'), 'pressIn');
+      fireEvent.press(screen.getByText('Jupiter'));
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(5000);
+    });
+    expect(answer).toHaveBeenCalledTimes(1);
+    expect(answer.mock.calls[0][0]).toMatchObject({ correct: true, timedOut: false });
+  });
+});

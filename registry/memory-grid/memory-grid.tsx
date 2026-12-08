@@ -112,8 +112,10 @@ function useRound(given: MemoryRound | undefined, options: MemoryRoundOptions): 
   const { seed, size, count, showMs } = options;
   // Keyed on content, so an inline round={{ … }} does not restart the round on every render.
   const givenKey = given ? JSON.stringify(given) : '';
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const fixed = useMemo(() => (given ? assertRound(given) : seed !== undefined ? createMemoryRound({ seed, size, count, showMs }) : null), [givenKey, seed, size, count, showMs]);
+  const fixed = useMemo(() => {
+    if (givenKey) return assertRound(JSON.parse(givenKey) as MemoryRound);
+    return seed !== undefined ? createMemoryRound({ seed, size, count, showMs }) : null;
+  }, [givenKey, seed, size, count, showMs]);
   const [random, setRandom] = useState<MemoryRound | null>(null);
   useEffect(() => {
     if (fixed) return;
@@ -137,7 +139,9 @@ export function MemoryGrid({ round: given, seed, size: sizeOption, count, showMs
   const sending = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The latest callback and haptics setting, read when the result is sent rather than when the last tap landed.
   const latest = useRef({ onComplete, haptics });
-  latest.current = { onComplete, haptics };
+  useEffect(() => {
+    latest.current = { onComplete, haptics };
+  });
 
   // A new round: drop any result still on its way from the old one and start over.
   useEffect(() => {

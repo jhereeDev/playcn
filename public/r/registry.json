@@ -32,6 +32,12 @@
       "type": "registry:component",
       "title": "What comes next",
       "description": "Number series and shape patterns with the last one missing. Near-miss choices and the rule said plainly."
+    },
+    {
+      "name": "game-session",
+      "type": "registry:component",
+      "title": "Game session",
+      "description": "Turns any game into a run of rounds: progress, streak, auto-advance and a summary with Play again. Mix games per round."
     }
   ]
 }

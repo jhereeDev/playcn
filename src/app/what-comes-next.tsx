@@ -24,7 +24,8 @@ export function Puzzle() {
 <WhatComesNext round={{ kind: 'numbers', items: [1, 1, 2, 3, 5], options: [7, 8, 9], answer: 1, why: 'Fibonacci.' }} />`;
 
 const PROPS: [string, string, string][] = [
-  ['onAnswer', '(result) => void', 'Called once per round: correct, picked and answer (indexes into the options), and ms.'],
+  ['onAnswer', '(result) => void', 'Called once per round: correct, picked and answer (indexes into the options; picked is null on a timeout), timedOut, and ms.'],
+  ['timeLimitMs', 'number', 'Time to answer before it counts as a miss; shows a fuse. Default: no limit.'],
   ['kind', "'numbers' | 'shapes' | 'mixed'", "Number series, shape patterns, or either. Default 'mixed'."],
   ['choices', 'number', 'How many choices, 2 to 4. Default 4.'],
   ['seed', 'number', 'Same seed, same round. Default random.'],
@@ -81,7 +82,7 @@ export default function WhatComesNextPage() {
         />
       </Stage>
       <P small>In shape rounds one wrong choice is the right shape in the wrong ink, so those rounds need colour; use kind="numbers" for players who cannot tell the inks apart. Screen readers hear the whole row ("3, 6, 9, 12, 15, then blank") and each choice by name.</P>
-      <Install slug="what-comes-next" files={['what-comes-next.tsx', 'what-comes-next.logic.ts', 'glyphs.ts', 'glyph.tsx', 'theme.ts']} />
+      <Install slug="what-comes-next" files={['what-comes-next.tsx', 'what-comes-next.logic.ts', 'glyphs.ts', 'glyph.tsx', 'answer-clock.tsx', 'theme.ts']} />
       <H2>Use</H2>
       <Code copy={USAGE}>{USAGE}</Code>
       <Props rows={PROPS} />

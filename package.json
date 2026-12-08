@@ -36,7 +36,8 @@
     "test": "jest",
     "typecheck": "tsc --noEmit",
     "registry": "node scripts/build-registry.mjs",
-    "export:web": "node scripts/build-registry.mjs && expo export -p web"
+    "export:web": "node scripts/build-registry.mjs && expo export -p web",
+    "compiler": "node scripts/check-compiler.cjs"
   },
   "private": true,
   "jest": {

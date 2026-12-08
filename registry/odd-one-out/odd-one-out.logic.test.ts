@@ -56,7 +56,8 @@ it('validates given rounds', () => {
 
 it('scores and explains', () => {
   const r = createOddRound({ seed: 7 });
-  expect(scoreOdd(r, r.answer, 812.4)).toEqual({ correct: true, picked: r.answer, answer: r.answer, ms: 812 });
+  expect(scoreOdd(r, r.answer, 812.4)).toEqual({ correct: true, picked: r.answer, answer: r.answer, ms: 812, timedOut: false });
+  expect(scoreOdd(r, null, 3000)).toMatchObject({ correct: false, picked: null, timedOut: true });
   expect(scoreOdd(r, (r.answer + 1) % 4, -5)).toMatchObject({ correct: false, ms: 0 });
   const crosses: OddRound = { items: [g('cross', 'red', 'solid'), g('cross', 'blue', 'solid'), g('star', 'green', 'solid')], answer: 2, trait: 'shape' };
   expect(explain(crosses)).toBe('The others are all crosses.');

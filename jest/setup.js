@@ -16,6 +16,7 @@ jest.mock('react-native-reanimated', () => {
     useSharedValue: (v) => React.useRef(sv(v)).current,
     useAnimatedStyle: (fn) => fn(),
     withTiming: (to) => to,
+    cancelAnimation: () => {},
     withSpring: (to) => to,
     withDelay: (_ms, a) => a,
     withSequence: (...a) => a[a.length - 1],
@@ -23,5 +24,6 @@ jest.mock('react-native-reanimated', () => {
     Easing: { linear: (t) => t, quad: (t) => t * t, inOut: (f) => f },
     FadeIn: chain,
     ZoomIn: chain,
+    FadeInDown: chain,
   };
 });

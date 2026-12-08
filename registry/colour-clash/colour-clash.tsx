@@ -2,15 +2,16 @@
 // the word) before the reading habit wins. One answer per round; the round reports whether it was right and how
 // fast. With a time limit, a fuse burns down and running out counts as a miss.
 //
-// Copy this file, colour-clash.logic.ts and theme.ts into the same folder. Needs react-native-reanimated (with
+// Copy this file, colour-clash.logic.ts, answer-clock.tsx and theme.ts into the same folder. Needs react-native-reanimated (with
 // react-native-worklets), react-native-svg and expo-haptics. MIT licence, https://playcn.scalelabsai.dev
 
 import * as Haptics from 'expo-haptics';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Platform, Pressable, Text, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
+import { Fuse, useAnswerClock } from './answer-clock';
 import { assertRound, createClashRound, explain, scoreClash, type ClashResult, type ClashRound, type ClashRoundOptions } from './colour-clash.logic';
 import { usePlaycnScheme, usePlaycnTheme, type PlaycnScheme, type PlaycnTheme } from './theme';
 
@@ -46,7 +47,6 @@ export interface ColourClashProps extends ClashRoundOptions {
 
 const SPRING = { damping: 14, stiffness: 220, mass: 0.7 } as const;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 function Mark({ kind, size, color }: { kind: 'tick' | 'cross'; size: number; color: string }) {
   return (
@@ -110,18 +110,19 @@ function Choice({ label, tone, disabled, theme, onPressIn, onPress }: { label: s
 
 /** A given round or a seed is used straight away; otherwise the random round is made after mount (no hydration mismatch). */
 function useRound(given: ClashRound | undefined, options: ClashRoundOptions): ClashRound | null {
-  const { seed, inks, ask, choices, matchChance } = options;
-  const inkKey = inks?.join('|');
-  // Keyed on content, so an inline round={{ … }} does not restart the round on every render.
+  // Keyed on content, so inline literals (round={{ … }}, inks={[…]}) do not restart the round on every render.
   const givenKey = given ? JSON.stringify(given) : '';
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const fixed = useMemo(() => (given ? assertRound(given) : seed !== undefined ? createClashRound({ seed, inks, ask, choices, matchChance }) : null), [givenKey, seed, inkKey, ask, choices, matchChance]);
+  const optionKey = JSON.stringify({ inks: options.inks, ask: options.ask, choices: options.choices, matchChance: options.matchChance });
+  const seed = options.seed;
+  const fixed = useMemo(() => {
+    if (givenKey) return assertRound(JSON.parse(givenKey) as ClashRound);
+    return seed !== undefined ? createClashRound({ ...(JSON.parse(optionKey) as ClashRoundOptions), seed }) : null;
+  }, [givenKey, optionKey, seed]);
   const [random, setRandom] = useState<ClashRound | null>(null);
   useEffect(() => {
     if (fixed) return;
-    setRandom(createClashRound({ inks, ask, choices, matchChance }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fixed, inkKey, ask, choices, matchChance]);
+    setRandom(createClashRound(JSON.parse(optionKey) as ClashRoundOptions));
+  }, [fixed, optionKey]);
   return fixed ?? random;
 }
 
@@ -138,66 +139,32 @@ export function ColourClash({ round: given, seed, inks, ask, choices, matchChanc
   const missing = missingInks([...(inks ?? []), ...(round ? [round.word, round.ink, ...round.options] : [])], colors);
   if (missing.length) throw new Error(`playcn ColourClash: no colour for ${missing.map((m) => `"${m}"`).join(', ')}. Pass inkColors={{ ${missing[0]}: '#hex' }}.`);
 
-  const [result, setResult] = useState<ClashResult | null>(null);
-  const lockRef = useRef(false);
-  const startRef = useRef(0);
-  const deadlineRef = useRef<number | null>(null);
-  const downRef = useRef<number | null>(null);
-  const latest = useRef({ onAnswer, haptics });
-  latest.current = { onAnswer, haptics };
-
+  // A result belongs to its round, so the first render of a new round never draws the last one's.
+  const [answered, setAnswered] = useState<{ round: ClashRound; result: ClashResult } | null>(null);
+  const result = answered && answered.round === round ? answered.result : null;
+  const clock = useAnswerClock(round, timeLimitMs);
   const feel = (kind: 'tap' | 'right' | 'wrong') => {
-    if (!latest.current.haptics || Platform.OS === 'web') return;
+    if (!haptics || Platform.OS === 'web') return;
     if (kind === 'tap') Haptics.selectionAsync().catch(() => {});
     else Haptics.notificationAsync(kind === 'right' ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error).catch(() => {});
   };
 
-  /**
-   * The one way a round ends. `at` is when the finger went down, or the deadline. A choice made after the
-   * deadline is a timeout, whatever order the callbacks arrive in.
-   */
-  const finish = (r: ClashRound, picked: string | null, at: number) => {
-    if (lockRef.current) return;
-    lockRef.current = true;
-    const deadline = deadlineRef.current;
-    const late = deadline !== null && at > deadline;
-    const res = scoreClash(r, late ? null : picked, (late && deadline !== null ? deadline : at) - startRef.current);
-    setResult(res);
+  /** The one way a round ends: a choice, or the deadline (null). A choice after the deadline is a timeout. */
+  const finish = (picked: string | null) => {
+    if (!round) return;
+    const ended = clock.end(picked === null);
+    if (!ended) return;
+    const res = scoreClash(round, ended.timedOut ? null : picked, ended.ms);
+    setAnswered({ round, result: res });
     feel(res.correct ? 'right' : 'wrong');
-    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(res.correct ? 'Right' : res.timedOut ? `Time. It was ${r.answer}` : `Wrong. It was ${r.answer}`);
-    latest.current.onAnswer?.(res);
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(res.correct ? 'Right' : res.timedOut ? `Time. It was ${round.answer}` : `Wrong. It was ${round.answer}`);
+    onAnswer?.(res);
   };
 
-  // A new round: unlock, clear and start the clock. Only a new round does this.
+  // The deadline passed with no answer. Running again is harmless: the clock ends a round only once.
   useEffect(() => {
-    if (!round) return;
-    lockRef.current = false;
-    downRef.current = null;
-    setResult(null);
-    startRef.current = now();
-  }, [round]);
-
-  // The deadline counts from the round's start. Changing the limit mid-round moves the deadline; it never restarts
-  // the clock, unlocks an answered round, or hands out a fresh full time.
-  const fuse = useSharedValue(1);
-  useEffect(() => {
-    if (!round) return;
-    if (!timeLimitMs || !(timeLimitMs > 0)) {
-      deadlineRef.current = null;
-      return;
-    }
-    const deadline = startRef.current + timeLimitMs;
-    deadlineRef.current = deadline;
-    if (lockRef.current) return;
-    const left = Math.max(0, deadline - now());
-    fuse.set(left / timeLimitMs);
-    fuse.set(withTiming(0, { duration: left, easing: Easing.linear }));
-    const id = setTimeout(() => finish(round, null, deadline), left);
-    return () => clearTimeout(id);
-    // finish reads refs only; restarting on its identity would reset the deadline every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [round, timeLimitMs, fuse]);
-  const burn = useAnimatedStyle(() => ({ width: `${fuse.get() * 100}%` }));
+    if (clock.expired) finish(null);
+  }, [clock.expired, finish]);
 
   if (!round) return <View style={[{ alignSelf: 'stretch', minHeight: 300 }, style]} />;
 
@@ -228,11 +195,7 @@ export function ColourClash({ round: given, seed, inks, ask, choices, matchChanc
         </Text>
       </Animated.View>
 
-      {timeLimitMs && timeLimitMs > 0 ? (
-        <View style={{ height: 6, borderRadius: 3, backgroundColor: t.border, overflow: 'hidden', opacity: done ? 0.4 : 1 }}>
-          <Animated.View style={[{ height: 6, backgroundColor: t.accent }, burn]} />
-        </View>
-      ) : null}
+      {timeLimitMs && timeLimitMs > 0 ? <Fuse fuse={clock.fuse} done={done} theme={t} /> : null}
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 }}>
         {round.options.map((option) => {
@@ -244,12 +207,10 @@ export function ColourClash({ round: given, seed, inks, ask, choices, matchChanc
               tone={tone}
               disabled={done}
               theme={t}
-              onPressIn={() => {
-                downRef.current = now();
-              }}
+              onPressIn={clock.press}
               onPress={() => {
-                feel('tap');
-                finish(round, option, downRef.current ?? now());
+                if (!done) feel('tap');
+                finish(option);
               }}
             />
           );

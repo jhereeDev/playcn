@@ -32,7 +32,8 @@ const USAGE = `import { QuizCard } from '@/components/playcn/quiz-card';
 
 const PROPS: [string, string, string][] = [
   ['question', 'QuizQuestion', 'prompt, answer, and optionally wrong (choices), also (other accepted spellings) and why (shown after).'],
-  ['onAnswer', '(result) => void', 'Called once per question: correct, given (the choice or the typed text), answer, ms.'],
+  ['onAnswer', '(result) => void', 'Called once per question: correct, given (the choice or the typed text; null on a timeout), answer, timedOut, ms.'],
+  ['timeLimitMs', 'number', 'Time to answer before it counts as a miss; shows a fuse. Default: no limit.'],
   ['mode', "'choice' | 'type'", "Default 'choice' when the question has wrong answers, otherwise 'type'."],
   ['choices', 'number', 'How many choices, 2 up to 1 + the wrong answers. Default 4.'],
   ['seed', 'number', 'Same seed, same order of choices. Default random.'],
@@ -85,7 +86,7 @@ export default function QuizCardPage() {
         />
       </Stage>
       <P small>Questions are yours: playcn ships none. Right and wrong are shown with a tick or a cross as well as colour.</P>
-      <Install slug="quiz-card" files={['quiz-card.tsx', 'quiz-card.logic.ts', 'theme.ts']} />
+      <Install slug="quiz-card" files={['quiz-card.tsx', 'quiz-card.logic.ts', 'answer-clock.tsx', 'theme.ts']} />
       <H2>Use</H2>
       <Code copy={USAGE}>{USAGE}</Code>
       <Props rows={PROPS} />

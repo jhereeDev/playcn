@@ -14,6 +14,7 @@ Docs and live demo: https://playcn.scalelabsai.dev
 | Odd one out | A row of shapes; exactly one differs by shape, ink or fill. Always one fair answer, with the reason. |
 | What comes next | Number series and shape patterns with the last one missing. Near-miss choices, the rule said after. |
 | Quiz card | Your question as multiple choice or typed. Typed answers forgive case, accents and small typos. |
+| Game session | Any game as a run of rounds: progress, streak, auto-advance and a summary. Mix games per round. |
 
 More are coming, one at a time.
 
@@ -45,10 +46,10 @@ Keep `cssVariables: true`. With `false`, the CLI rewrites every string literal a
 (it removes repeated words), which breaks SVG paths and view boxes.
 
 Every component ships the same `theme.ts`, and the shape games (odd one out, what comes next) the same `glyphs.ts`
-and `glyph.tsx`. Installing a second one, the CLI asks whether to overwrite them: either answer is fine, unless you
+and `glyph.tsx`, and the timed one-answer games the same `answer-clock.tsx`. Installing a second one, the CLI asks whether to overwrite them: either answer is fine, unless you
 edited your copy, in which case say no. The build refuses to publish copies that differ.
 
-Swap `memory-grid` in the URL for `colour-clash`, `odd-one-out`, `what-comes-next` or `quiz-card`. Or skip the
+Swap `memory-grid` in the URL for `colour-clash`, `odd-one-out`, `what-comes-next`, `quiz-card` or `game-session`. Or skip the
 CLI: copy the files in `registry/<component>/` (not the tests) into one folder.
 
 ## Use

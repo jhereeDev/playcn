@@ -1,3 +1,4 @@
+import { Activity, StrictMode } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import type { Glyph } from './glyphs';
@@ -74,4 +75,133 @@ it('throws a clear error for an ink with no colour or an unfair round', async ()
   await expect(render(<OddOneOut seed={1} inks={['teal', 'pink']} />)).rejects.toThrow(/no colour for "teal", "pink"/);
   await expect(render(<OddOneOut seed={1} inks={['teal', 'pink']} inkColors={{ teal: '#0A8', pink: '#E4A' }} />)).resolves.toBeTruthy();
   await expect(render(<OddOneOut round={{ ...R, answer: 0 }} />)).rejects.toThrow(/invalid round/);
+});
+
+describe('time limit', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('times out as a miss, and a late tap changes nothing', async () => {
+    const answer = jest.fn();
+    await render(<OddOneOut round={R} timeLimitMs={2000} haptics={false} onAnswer={answer} />);
+    await act(async () => {
+      jest.advanceTimersByTime(2000);
+    });
+    expect(answer).toHaveBeenCalledTimes(1);
+    expect(answer.mock.calls[0][0]).toMatchObject({ correct: false, picked: null, timedOut: true, ms: 2000 });
+    expect(screen.getByText("Time's up")).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText('solid purple diamond, the odd one out'));
+    });
+    expect(answer).toHaveBeenCalledTimes(1);
+  });
+
+  it('changing the limit after an answer never reports again; mid-round it keeps the clock', async () => {
+    const answer = jest.fn();
+    const view = await render(<OddOneOut round={R} timeLimitMs={3000} haptics={false} onAnswer={answer} />);
+    await act(async () => {
+      jest.advanceTimersByTime(2000);
+    });
+    await act(async () => {
+      view.rerender(<OddOneOut round={R} timeLimitMs={2500} haptics={false} onAnswer={answer} />);
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(600);
+    });
+    expect(answer).toHaveBeenCalledTimes(1);
+    expect(answer.mock.calls[0][0]).toMatchObject({ timedOut: true, ms: 2500 });
+    await act(async () => {
+      view.rerender(<OddOneOut round={R} timeLimitMs={9000} haptics={false} onAnswer={answer} />);
+      jest.advanceTimersByTime(10000);
+    });
+    expect(answer).toHaveBeenCalledTimes(1);
+  });
+
+  it('a tap after the deadline is a timeout even if it beats the timer callback', async () => {
+    const answer = jest.fn();
+    const view = await render(<OddOneOut round={R} timeLimitMs={3000} haptics={false} onAnswer={answer} />);
+    await act(async () => {
+      jest.advanceTimersByTime(1500);
+    });
+    await act(async () => {
+      view.rerender(<OddOneOut round={R} timeLimitMs={1000} haptics={false} onAnswer={answer} />);
+    });
+    await act(async () => {
+      fireEvent(screen.getByLabelText('solid purple diamond'), 'pressIn');
+      fireEvent.press(screen.getByLabelText('solid purple diamond'));
+    });
+    expect(answer).toHaveBeenCalledTimes(1);
+    expect(answer.mock.calls[0][0]).toMatchObject({ timedOut: true, correct: false, picked: null, ms: 1000 });
+  });
+
+  it('a new round after a timeout starts clean: it does not inherit the expiry', async () => {
+    const answer = jest.fn();
+    const view = await render(<OddOneOut round={R} timeLimitMs={1000} haptics={false} onAnswer={answer} />);
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+    });
+    const next: OddRound = { ...R, items: R.items.map((x) => (x.shape === 'diamond' ? { ...x, shape: 'hexagon' as const } : x)) };
+    await act(async () => {
+      view.rerender(<OddOneOut round={next} timeLimitMs={1000} haptics={false} onAnswer={answer} />);
+    });
+    expect(answer).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Time's up")).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText('solid purple hexagon'));
+    });
+    expect(answer).toHaveBeenCalledTimes(2);
+    expect(answer.mock.calls[1][0]).toMatchObject({ correct: true, timedOut: false });
+  });
+
+  it('an answered round stays answered when its effects run again (a hidden screen shown again)', async () => {
+    const answer = jest.fn();
+    const el = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <OddOneOut round={R} timeLimitMs={2000} haptics={false} onAnswer={answer} />
+      </Activity>
+    );
+    const view = await render(el('visible'));
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText('solid purple diamond'));
+    });
+    await act(async () => {
+      view.rerender(el('hidden'));
+    });
+    await act(async () => {
+      view.rerender(el('visible'));
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(5000);
+    });
+    expect(answer).toHaveBeenCalledTimes(1);
+    expect(answer.mock.calls[0][0]).toMatchObject({ correct: true, timedOut: false });
+  });
+
+  it('times out once under StrictMode', async () => {
+    const answer = jest.fn();
+    await render(
+      <StrictMode>
+        <OddOneOut round={R} timeLimitMs={2000} haptics={false} onAnswer={answer} />
+      </StrictMode>,
+    );
+    await act(async () => {
+      jest.advanceTimersByTime(2500);
+    });
+    expect(answer).toHaveBeenCalledTimes(1);
+  });
+
+  it('a limit raised in the same moment the old one expires takes the expiry back', async () => {
+    const answer = jest.fn();
+    const view = await render(<OddOneOut round={R} timeLimitMs={2000} haptics={false} onAnswer={answer} />);
+    await act(async () => {
+      jest.advanceTimersByTime(2000);
+      view.rerender(<OddOneOut round={R} timeLimitMs={9000} haptics={false} onAnswer={answer} />);
+    });
+    expect(answer).not.toHaveBeenCalled();
+    await act(async () => {
+      jest.advanceTimersByTime(7000);
+    });
+    expect(answer).toHaveBeenCalledTimes(1);
+    expect(answer.mock.calls[0][0]).toMatchObject({ timedOut: true, ms: 9000 });
+  });
 });

@@ -74,3 +74,40 @@ it('throws clearly for a bad round or an ink with no colour', async () => {
   const teal = { ...S, options: [ring, { ...star, ink: 'teal' }] } as SequenceRound;
   await expect(render(<WhatComesNext round={teal} />)).rejects.toThrow(/no colour for "teal"/);
 });
+
+describe('time limit', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('times out as a miss, fills the gap, and a late tap changes nothing', async () => {
+    const answer = jest.fn();
+    await render(<WhatComesNext round={N} timeLimitMs={1500} haptics={false} onAnswer={answer} />);
+    await act(async () => {
+      jest.advanceTimersByTime(1500);
+    });
+    expect(answer).toHaveBeenCalledTimes(1);
+    expect(answer.mock.calls[0][0]).toMatchObject({ picked: null, timedOut: true, ms: 1500 });
+    expect(screen.getByText("Time's up")).toBeTruthy();
+    expect(screen.queryByText('?')).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText('18, right answer'));
+    });
+    expect(answer).toHaveBeenCalledTimes(1);
+  });
+
+  it('a new round after a timeout starts clean', async () => {
+    const answer = jest.fn();
+    const view = await render(<WhatComesNext round={N} timeLimitMs={1000} haptics={false} onAnswer={answer} />);
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+    });
+    await act(async () => {
+      view.rerender(<WhatComesNext round={{ ...N, items: [1, 4, 7, 10, 13], options: [16, 15], answer: 0 }} timeLimitMs={1000} haptics={false} onAnswer={answer} />);
+    });
+    expect(answer).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText('16'));
+    });
+    expect(answer.mock.calls[1][0]).toMatchObject({ correct: true, timedOut: false });
+  });
+});

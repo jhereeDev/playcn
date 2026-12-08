@@ -91,7 +91,7 @@ export default function ColourClashPage() {
         <Button label={last ? 'Next' : 'Skip'} onPress={next} />
       </Stage>
       <P small>Colour clash is a colour game: players who cannot tell the inks apart cannot play it by sight. Screen readers hear the word and the ink, an adapted version since the clash itself cannot be spoken; reaction times from it are not comparable with sighted play.</P>
-      <Install slug="colour-clash" files={['colour-clash.tsx', 'colour-clash.logic.ts', 'theme.ts']} />
+      <Install slug="colour-clash" files={['colour-clash.tsx', 'colour-clash.logic.ts', 'answer-clock.tsx', 'theme.ts']} />
       <H2>Use</H2>
       <Code copy={USAGE}>{USAGE}</Code>
       <Props rows={PROPS} />

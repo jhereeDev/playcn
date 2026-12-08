@@ -56,7 +56,8 @@ it('validates questions and rounds', () => {
 
 it('scores choices exactly and typing forgivingly', () => {
   const c = createQuizRound(Q, { seed: 4 });
-  expect(scoreQuiz(c, 'Jupiter', 1500.6)).toEqual({ correct: true, given: 'Jupiter', answer: 'Jupiter', ms: 1501 });
+  expect(scoreQuiz(c, 'Jupiter', 1500.6)).toEqual({ correct: true, given: 'Jupiter', answer: 'Jupiter', ms: 1501, timedOut: false });
+  expect(scoreQuiz(c, null, 3000)).toMatchObject({ correct: false, given: null, timedOut: true });
   expect(scoreQuiz(c, 'jupiter', 10).correct).toBe(false);
   const t = createQuizRound(Q, { mode: 'type' });
   expect(scoreQuiz(t, 'jupitr', 10).correct).toBe(true);

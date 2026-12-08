@@ -60,6 +60,7 @@ it('validates given rounds', () => {
 
 it('scores', () => {
   const r = createSequenceRound({ seed: 1 });
-  expect(scoreSequence(r, r.answer, 99.6)).toEqual({ correct: true, picked: r.answer, answer: r.answer, ms: 100 });
+  expect(scoreSequence(r, r.answer, 99.6)).toEqual({ correct: true, picked: r.answer, answer: r.answer, ms: 100, timedOut: false });
+  expect(scoreSequence(r, null, 3000)).toMatchObject({ correct: false, picked: null, timedOut: true });
   expect(scoreSequence(r, (r.answer + 1) % 4, 0).correct).toBe(false);
 });

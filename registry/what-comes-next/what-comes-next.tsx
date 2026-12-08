@@ -1,16 +1,17 @@
 // playcn · what comes next. A row of numbers or shapes with the last one missing; the player picks what fills
 // the gap. The gap takes the answer once the round is over, and the rule is said in one line.
 //
-// Copy this file, what-comes-next.logic.ts, glyphs.ts, glyph.tsx and theme.ts into the same folder. Needs
+// Copy this file, what-comes-next.logic.ts, glyphs.ts, glyph.tsx, answer-clock.tsx and theme.ts into the same folder. Needs
 // react-native-reanimated (with react-native-worklets), react-native-svg and expo-haptics.
 // MIT licence, https://playcn.scalelabsai.dev
 
 import * as Haptics from 'expo-haptics';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Platform, Pressable, Text, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming, ZoomIn } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
+import { Fuse, useAnswerClock } from './answer-clock';
 import { GLYPH_INK_COLORS, GlyphShape, inkColorFor, missingInks, type InkColor } from './glyph';
 import { glyphKey, glyphName, type Glyph } from './glyphs';
 import { usePlaycnScheme, usePlaycnTheme, type PlaycnScheme, type PlaycnTheme } from './theme';
@@ -19,8 +20,10 @@ import { assertRound, createSequenceRound, scoreSequence, type SequenceResult, t
 export interface WhatComesNextProps extends SequenceRoundOptions {
   /** Play this exact round instead of making one. Change it (or the `key`) to start a new round. */
   round?: SequenceRound;
-  /** Called once per round, on the first tap. */
+  /** Called once per round: on the first tap, or when time runs out. */
   onAnswer?: (result: SequenceResult) => void;
+  /** Milliseconds to answer before it counts as a miss; shows a fuse. Default: no limit. */
+  timeLimitMs?: number;
   /** Colour for each ink name in shape rounds. Required for any ink not in the defaults; a missing one throws. */
   inkColors?: Record<string, InkColor>;
   /** Colours laid over the light or dark theme. */
@@ -33,7 +36,6 @@ export interface WhatComesNextProps extends SequenceRoundOptions {
 }
 
 const SPRING = { damping: 14, stiffness: 220, mass: 0.7 } as const;
-const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 type Item = number | Glyph;
 const said = (x: Item) => (typeof x === 'number' ? String(x) : glyphName(x));
 const keyOf = (x: Item) => (typeof x === 'number' ? `n${x}` : glyphKey(x));
@@ -141,8 +143,10 @@ function useRound(given: SequenceRound | undefined, options: SequenceRoundOption
   const { seed, kind, choices } = options;
   // Keyed on content, so an inline round={{ … }} does not restart the round on every render.
   const givenKey = given ? JSON.stringify(given) : '';
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const fixed = useMemo(() => (given ? assertRound(given) : seed !== undefined ? createSequenceRound({ seed, kind, choices }) : null), [givenKey, seed, kind, choices]);
+  const fixed = useMemo(() => {
+    if (givenKey) return assertRound(JSON.parse(givenKey) as SequenceRound);
+    return seed !== undefined ? createSequenceRound({ seed, kind, choices }) : null;
+  }, [givenKey, seed, kind, choices]);
   const [random, setRandom] = useState<SequenceRound | null>(null);
   useEffect(() => {
     if (fixed) return;
@@ -151,7 +155,7 @@ function useRound(given: SequenceRound | undefined, options: SequenceRoundOption
   return fixed ?? random;
 }
 
-export function WhatComesNext({ round: given, seed, kind, choices, onAnswer, inkColors, theme: overrides, scheme: forced, haptics = true, style }: WhatComesNextProps) {
+export function WhatComesNext({ round: given, seed, kind, choices, onAnswer, timeLimitMs, inkColors, theme: overrides, scheme: forced, haptics = true, style }: WhatComesNextProps) {
   const t = usePlaycnTheme(overrides, forced);
   const scheme = usePlaycnScheme(forced);
   const round = useRound(given, { seed, kind, choices });
@@ -160,27 +164,33 @@ export function WhatComesNext({ round: given, seed, kind, choices, onAnswer, ink
   const missing = missingInks(inks, colors);
   if (missing.length) throw new Error(`playcn WhatComesNext: no colour for ${missing.map((m) => `"${m}"`).join(', ')}. Pass inkColors={{ ${missing[0]}: '#hex' }}.`);
 
-  const [result, setResult] = useState<SequenceResult | null>(null);
-  const lockRef = useRef(false);
-  const startRef = useRef(0);
-  const downRef = useRef<number | null>(null);
-  const latest = useRef({ onAnswer, haptics });
-  latest.current = { onAnswer, haptics };
-
+  // A result belongs to its round, so the first render of a new round never draws the last one's.
+  const [answered, setAnswered] = useState<{ round: SequenceRound; result: SequenceResult } | null>(null);
+  const result = answered && answered.round === round ? answered.result : null;
+  const clock = useAnswerClock(round, timeLimitMs);
   const feel = (k: 'tap' | 'right' | 'wrong') => {
-    if (!latest.current.haptics || Platform.OS === 'web') return;
+    if (!haptics || Platform.OS === 'web') return;
     if (k === 'tap') Haptics.selectionAsync().catch(() => {});
     else Haptics.notificationAsync(k === 'right' ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error).catch(() => {});
   };
 
-  // A new round unlocks, clears and starts the clock. Nothing else does.
-  useEffect(() => {
+  /** The one way a round ends: a tap, or the deadline (picked null). */
+  const finish = (picked: number | null) => {
     if (!round) return;
-    lockRef.current = false;
-    downRef.current = null;
-    setResult(null);
-    startRef.current = now();
-  }, [round]);
+    const ended = clock.end(picked === null);
+    if (!ended) return;
+    const res = scoreSequence(round, ended.timedOut ? null : picked, ended.ms);
+    setAnswered({ round, result: res });
+    feel(res.correct ? 'right' : 'wrong');
+    const opts: Item[] = round.options;
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(res.correct ? 'Right' : `${res.timedOut ? 'Time' : 'Wrong'}. It was ${said(opts[round.answer])}`);
+    onAnswer?.(res);
+  };
+
+  // The deadline passed with no answer. Running again is harmless: the clock ends a round only once.
+  useEffect(() => {
+    if (clock.expired) finish(null);
+  }, [clock.expired, finish]);
 
   if (!round) return <View style={[{ alignSelf: 'stretch', minHeight: 300 }, style]} />;
 
@@ -192,14 +202,8 @@ export function WhatComesNext({ round: given, seed, kind, choices, onAnswer, ink
   const heading = { color: t.text, fontSize: 17, fontWeight: '700' as const, textAlign: 'center' as const };
 
   const choose = (i: number) => {
-    if (lockRef.current) return;
-    lockRef.current = true;
-    feel('tap');
-    const res = scoreSequence(round, i, (downRef.current ?? now()) - startRef.current);
-    setResult(res);
-    feel(res.correct ? 'right' : 'wrong');
-    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(res.correct ? 'Right' : `Wrong. It was ${said(options[round.answer])}`);
-    latest.current.onAnswer?.(res);
+    if (!done) feel('tap');
+    finish(i);
   };
 
   return (
@@ -225,20 +229,19 @@ export function WhatComesNext({ round: given, seed, kind, choices, onAnswer, ink
             tone={!done ? 'plain' : i === round.answer ? 'right' : i === result?.picked ? 'wrong' : 'faded'}
             disabled={done}
             theme={t}
-            onPressIn={() => {
-              downRef.current = now();
-            }}
+            onPressIn={clock.press}
             onPress={() => choose(i)}
           >
             <Thing item={option} size={typeof option === 'number' ? 52 : 48} color={color} theme={t} />
           </Choice>
         ))}
       </View>
+      {timeLimitMs && timeLimitMs > 0 ? <Fuse fuse={clock.fuse} done={done} theme={t} /> : null}
       <View style={{ minHeight: 44, justifyContent: 'center' }}>
         {done ? (
           <Animated.View entering={FadeIn.duration(160)} style={{ gap: 2 }}>
             <Text accessibilityLiveRegion="polite" style={heading}>
-              {result?.correct ? `Right · ${((result?.ms ?? 0) / 1000).toFixed(2)}s` : 'Not quite'}
+              {result?.correct ? `Right · ${((result?.ms ?? 0) / 1000).toFixed(2)}s` : result?.timedOut ? "Time's up" : 'Not quite'}
             </Text>
             {round.why ? <Text style={{ color: t.muted, fontSize: 14, textAlign: 'center' }}>{round.why}</Text> : null}
           </Animated.View>

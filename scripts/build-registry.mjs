@@ -31,6 +31,7 @@ const items = [
     files: [
       ['registry/colour-clash/colour-clash.tsx', 'registry:component'],
       ['registry/colour-clash/colour-clash.logic.ts', 'registry:lib'],
+      ['registry/colour-clash/answer-clock.tsx', 'registry:lib'],
       ['registry/colour-clash/theme.ts', 'registry:lib'],
     ],
   },
@@ -43,6 +44,7 @@ const items = [
       ['registry/odd-one-out/odd-one-out.logic.ts', 'registry:lib'],
       ['registry/odd-one-out/glyphs.ts', 'registry:lib'],
       ['registry/odd-one-out/glyph.tsx', 'registry:lib'],
+      ['registry/odd-one-out/answer-clock.tsx', 'registry:lib'],
       ['registry/odd-one-out/theme.ts', 'registry:lib'],
     ],
   },
@@ -53,6 +55,7 @@ const items = [
     files: [
       ['registry/quiz-card/quiz-card.tsx', 'registry:component'],
       ['registry/quiz-card/quiz-card.logic.ts', 'registry:lib'],
+      ['registry/quiz-card/answer-clock.tsx', 'registry:lib'],
       ['registry/quiz-card/theme.ts', 'registry:lib'],
     ],
   },
@@ -65,12 +68,24 @@ const items = [
       ['registry/what-comes-next/what-comes-next.logic.ts', 'registry:lib'],
       ['registry/what-comes-next/glyphs.ts', 'registry:lib'],
       ['registry/what-comes-next/glyph.tsx', 'registry:lib'],
+      ['registry/what-comes-next/answer-clock.tsx', 'registry:lib'],
       ['registry/what-comes-next/theme.ts', 'registry:lib'],
+    ],
+  },
+  {
+    name: 'game-session',
+    title: 'Game session',
+    description: 'Turns any game into a run of rounds: progress, streak, auto-advance and a summary with Play again. Mix games per round.',
+    files: [
+      ['registry/game-session/game-session.tsx', 'registry:component'],
+      ['registry/game-session/game-session.logic.ts', 'registry:lib'],
+      ['registry/game-session/theme.ts', 'registry:lib'],
     ],
   },
 ];
 
-// Each component ships its own copy of the files it shares (theme.ts, glyphs.ts, glyph.tsx) so it installs alone.
+// Each component ships its own copy of the files it shares (theme.ts, glyphs.ts, glyph.tsx, answer-clock.tsx) so it
+// installs alone.
 // The copies must stay identical, or a second install would overwrite a user's file with a different one; the
 // build stops if they drift.
 const copies = new Map();

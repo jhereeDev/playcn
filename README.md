@@ -10,6 +10,7 @@ Docs and live demo: https://playcn.scalelabsai.dev
 | Component | What it is |
 |---|---|
 | Memory grid | Squares light up, a fuse burns down, they go dark. Tap the ones that were lit. |
+| Colour clash | A colour's name printed in another colour's ink. Name the ink before reading wins. |
 
 More are coming, one at a time.
 
@@ -37,7 +38,11 @@ Expo app:
 }
 ```
 
-Or skip the CLI: copy the three files from `registry/memory-grid/` into one folder.
+Every component ships the same `theme.ts`. Installing a second one, the CLI asks whether to overwrite it: either
+answer is fine, unless you edited your copy, in which case say no.
+
+Swap `memory-grid` for `colour-clash` in the URL for the other component. Or skip the CLI: copy the three files
+from `registry/<component>/` into one folder.
 
 ## Use
 

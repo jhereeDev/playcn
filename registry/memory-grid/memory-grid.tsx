@@ -12,7 +12,7 @@ import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withDelay, 
 import Svg, { Path } from 'react-native-svg';
 
 import { assertRound, cellResult, createMemoryRound, scoreRound, type CellResult, type MemoryResult, type MemoryRound, type MemoryRoundOptions } from './memory-grid.logic';
-import { usePlaycnTheme, type PlaycnTheme } from './theme';
+import { usePlaycnTheme, type PlaycnScheme, type PlaycnTheme } from './theme';
 
 export interface MemoryGridProps extends MemoryRoundOptions {
   /** Play this exact round instead of making one. Change it (or the `key`) to start a new round. */
@@ -21,6 +21,8 @@ export interface MemoryGridProps extends MemoryRoundOptions {
   onComplete?: (result: MemoryResult) => void;
   /** Colours laid over the light or dark theme. */
   theme?: Partial<PlaycnTheme>;
+  /** Pin 'light' or 'dark' instead of following the system, for apps with a fixed look. */
+  scheme?: PlaycnScheme;
   /** Largest cell size in points. Cells shrink to fit the space they are given, down to 32. Default 68. */
   cellSize?: number;
   /** A tick of haptic feedback per tap, and a buzz at the end. Default true. Ignored on web. */
@@ -117,8 +119,8 @@ function useRound(given: MemoryRound | undefined, options: MemoryRoundOptions): 
   return fixed ?? random;
 }
 
-export function MemoryGrid({ round: given, seed, size: sizeOption, count, showMs: showOption, onComplete, theme: overrides, cellSize = 68, haptics = true, screenReader, style }: MemoryGridProps) {
-  const t = usePlaycnTheme(overrides);
+export function MemoryGrid({ round: given, seed, size: sizeOption, count, showMs: showOption, onComplete, theme: overrides, scheme, cellSize = 68, haptics = true, screenReader, style }: MemoryGridProps) {
+  const t = usePlaycnTheme(overrides, scheme);
   const detected = useScreenReader(screenReader !== undefined);
   const reader = screenReader ?? detected;
   const round = useRound(given, { seed, size: sizeOption, count, showMs: showOption });

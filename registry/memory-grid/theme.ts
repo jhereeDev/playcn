@@ -58,20 +58,26 @@ export const darkTheme: PlaycnTheme = {
   onRight: '#0F1311',
 };
 
+export type PlaycnScheme = 'light' | 'dark';
+
 /**
- * 'light' or 'dark', following the system. On web the first render is always 'light' and the system scheme
- * applies right after mount: a statically rendered page cannot know the visitor's scheme, and React does not
- * patch mismatched styles during hydration, so guessing would leave the wrong colours on screen.
+ * 'light' or 'dark', following the system unless `force` is given. On web the first render is always 'light' and
+ * the system scheme applies right after mount: a statically rendered page cannot know the visitor's scheme, and
+ * React does not patch mismatched styles during hydration, so guessing would leave the wrong colours on screen.
  */
-export function usePlaycnScheme(): 'light' | 'dark' {
+export function usePlaycnScheme(force?: PlaycnScheme): PlaycnScheme {
   const system = useColorScheme();
   const [mounted, setMounted] = useState(Platform.OS !== 'web');
   useEffect(() => setMounted(true), []);
+  if (force) return force;
   return mounted && system === 'dark' ? 'dark' : 'light';
 }
 
-/** The system's light or dark theme, with any colours you pass laid over it. Pass a full theme to pin one. */
-export function usePlaycnTheme(overrides?: Partial<PlaycnTheme>): PlaycnTheme {
-  const base = usePlaycnScheme() === 'dark' ? darkTheme : lightTheme;
+/**
+ * The light or dark theme, with any colours you pass laid over it. `force` pins the scheme: an app that is always
+ * light should pass 'light', so every colour a component picks (inks included) matches its surfaces.
+ */
+export function usePlaycnTheme(overrides?: Partial<PlaycnTheme>, force?: PlaycnScheme): PlaycnTheme {
+  const base = usePlaycnScheme(force) === 'dark' ? darkTheme : lightTheme;
   return overrides ? { ...base, ...overrides } : base;
 }

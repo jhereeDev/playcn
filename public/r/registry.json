@@ -8,6 +8,12 @@
       "type": "registry:component",
       "title": "Memory grid",
       "description": "Squares light up, go dark, and are tapped from memory. Seeded rounds, haptics, light and dark, screen-reader mode."
+    },
+    {
+      "name": "colour-clash",
+      "type": "registry:component",
+      "title": "Colour clash",
+      "description": "A colour's name printed in another colour's ink. Name the ink before reading wins. Reaction time, optional time limit, custom inks."
     }
   ]
 }

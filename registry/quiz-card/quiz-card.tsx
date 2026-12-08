@@ -2,7 +2,7 @@
 // slips; the card shows right or wrong, the answer, and your line on why.
 //
 // Copy this file, quiz-card.logic.ts, answer-clock.tsx and theme.ts into the same folder. Needs react-native-reanimated (with
-// react-native-worklets), react-native-svg and expo-haptics. MIT licence, https://playcn.scalelabsai.dev
+// react-native-worklets), react-native-svg and expo-haptics. MIT licence, https://playcn.jhere.site
 
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';

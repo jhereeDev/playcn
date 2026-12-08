@@ -3,7 +3,7 @@
 Copy-paste games for React Native. Playable, accessible game and quiz components for Expo. One command copies
 the source into your app, and you own the code. Free and MIT.
 
-Docs and live demo: https://playcn.scalelabsai.dev
+Docs and live demo: https://playcn.jhere.site
 
 ## Components
 
@@ -21,7 +21,7 @@ More are coming, one at a time.
 ## Install
 
 ```bash
-npx shadcn@latest add https://playcn.scalelabsai.dev/r/memory-grid.json
+npx shadcn@latest add https://playcn.jhere.site/r/memory-grid.json
 npx expo install react-native-reanimated react-native-worklets react-native-svg expo-haptics
 ```
 

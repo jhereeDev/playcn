@@ -3,7 +3,7 @@
 // fast. With a time limit, a fuse burns down and running out counts as a miss.
 //
 // Copy this file, colour-clash.logic.ts, answer-clock.tsx and theme.ts into the same folder. Needs react-native-reanimated (with
-// react-native-worklets), react-native-svg and expo-haptics. MIT licence, https://playcn.scalelabsai.dev
+// react-native-worklets), react-native-svg and expo-haptics. MIT licence, https://playcn.jhere.site
 
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';

@@ -10,7 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { usePlaycnScheme, usePlaycnTheme } from '../../registry/memory-grid/theme';
 
-export const SITE = 'https://playcn.scalelabsai.dev';
+export const SITE = 'https://playcn.jhere.site';
 export const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'ui-monospace, SFMono-Regular, Menlo, monospace' });
 const NEEDS = 'react-native-reanimated react-native-worklets react-native-svg expo-haptics';
 

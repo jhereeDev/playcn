@@ -2,7 +2,7 @@
 // button or auto-advance, and a summary at the end with a Play again. Mix games by picking one per round.
 //
 // Copy this file, game-session.logic.ts and theme.ts into the same folder. Needs react-native-reanimated (with
-// react-native-worklets), react-native-svg and expo-haptics. MIT licence, https://playcn.scalelabsai.dev
+// react-native-worklets), react-native-svg and expo-haptics. MIT licence, https://playcn.jhere.site
 
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';

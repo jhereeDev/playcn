@@ -167,6 +167,6 @@ for (const item of items) {
 }
 writeFileSync(
   join(out, 'registry.json'),
-  JSON.stringify({ $schema: 'https://ui.shadcn.com/schema/registry.json', name: 'playcn', homepage: 'https://playcn.scalelabsai.dev', items: index }, null, 2) + '\n',
+  JSON.stringify({ $schema: 'https://ui.shadcn.com/schema/registry.json', name: 'playcn', homepage: 'https://playcn.jhere.site', items: index }, null, 2) + '\n',
 );
 console.log(`built ${items.length} item(s) into public/r/`);

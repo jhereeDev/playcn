@@ -3,7 +3,7 @@
 // With a screen reader on, the squares stay lit until the player says they have them.
 //
 // Copy this file, memory-grid.logic.ts and theme.ts into the same folder. Needs react-native-reanimated (with
-// react-native-worklets), react-native-svg and expo-haptics. MIT licence, https://playcn.scalelabsai.dev
+// react-native-worklets), react-native-svg and expo-haptics. MIT licence, https://playcn.jhere.site
 
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';

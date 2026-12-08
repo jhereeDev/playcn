@@ -159,11 +159,163 @@ function SessionPreview() {
   );
 }
 
+function MathsPreview() {
+  const { t } = useSite();
+  const n = useTick(600);
+  const picked = n % 4 >= 2;
+  return (
+    <View style={{ width: 170, gap: 10, alignItems: 'center' }}>
+      <Text style={{ color: t.text, fontWeight: '900', fontSize: 26 }}>7 × 8</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}>
+        {[54, 56, 63, 48].map((v) => {
+          const right = picked && v === 56;
+          return (
+            <View key={v} style={{ width: 78, paddingVertical: 6, borderRadius: 10, alignItems: 'center', backgroundColor: right ? t.right : t.surface, opacity: picked && !right ? 0.45 : 1 }}>
+              <Text style={{ color: right ? INK_ON_ACCENT : t.text, fontWeight: '800', fontSize: 14 }}>{v}</Text>
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+const SCRAMBLED = 'LPAENT';
+const WORD = 'PLANET';
+
+function ScramblePreview() {
+  const { t } = useSite();
+  const n = useTick(450);
+  const placed = Math.min(n % 10, WORD.length);
+  const done = placed === WORD.length;
+  // Each placed letter leaves the first tile that still holds it.
+  const left = SCRAMBLED.split('');
+  for (const ch of WORD.slice(0, placed)) left[left.indexOf(ch)] = '';
+  const tile = (ch: string, key: number, on: boolean) => (
+    <View key={key} style={{ width: 24, height: 28, borderRadius: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: ch ? (on ? t.right : t.surface) : 'transparent', borderWidth: ch ? 0 : 1.5, borderColor: t.border }}>
+      <Text style={{ color: on ? INK_ON_ACCENT : t.text, fontWeight: '900', fontSize: 14 }}>{ch}</Text>
+    </View>
+  );
+  return (
+    <View style={{ gap: 10, alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', gap: 4 }}>{WORD.split('').map((ch, i) => tile(i < placed ? ch : '', i, done))}</View>
+      <View style={{ flexDirection: 'row', gap: 4 }}>{left.map((ch, i) => tile(ch, i, false))}</View>
+    </View>
+  );
+}
+
+function ReactionPreview() {
+  const { t } = useSite();
+  const n = useTick(500);
+  const step = n % 8;
+  const go = step >= 3 && step < 5;
+  const done = step >= 5;
+  return (
+    <View style={{ width: 150, height: 96, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: go ? t.right : t.surface, borderWidth: 2, borderColor: go ? t.right : t.border }}>
+      <Text style={{ color: go ? INK_ON_ACCENT : t.text, fontWeight: '900', fontSize: done ? 24 : 18 }}>{done ? '231 ms' : go ? 'Tap!' : 'Wait…'}</Text>
+    </View>
+  );
+}
+
+function HudPreview() {
+  const { t } = useSite();
+  const n = useTick(600);
+  const step = n % 8;
+  const lives = step < 5 ? 3 : 2;
+  return (
+    <View style={{ width: 190, gap: 10 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', gap: 4 }}>
+          {[0, 1, 2].map((i) => (
+            <View key={i} style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: i < lives ? t.wrong : 'transparent', borderWidth: 2, borderColor: i < lives ? t.wrong : t.muted }} />
+          ))}
+        </View>
+        <View style={{ paddingHorizontal: 10, paddingVertical: 3, borderRadius: 12, backgroundColor: step >= 3 && step < 5 ? t.accent : t.surface }}>
+          <Text style={{ color: step >= 3 && step < 5 ? INK_ON_ACCENT : t.text, fontWeight: '800', fontSize: 12 }}>Streak {step < 5 ? step : 0}</Text>
+        </View>
+        <Text style={{ color: t.text, fontWeight: '900', fontSize: 16 }}>{Math.min(step, 4) * 10}</Text>
+      </View>
+      <View style={{ height: 7, borderRadius: 4, backgroundColor: t.border, overflow: 'hidden' }}>
+        <View style={{ height: 7, width: `${100 - step * 12}%`, backgroundColor: t.accent }} />
+      </View>
+    </View>
+  );
+}
+
+function Star({ on, size = 18 }: { on: boolean; size?: number }) {
+  const { t } = useSite();
+  return <GlyphShape glyph={{ shape: 'star', ink: 'orange', fill: on ? 'solid' : 'outline' }} size={size} color={on ? t.accent : t.muted} />;
+}
+
+function ResultsPreview() {
+  const { t } = useSite();
+  const n = useTick(500);
+  const stars = Math.min(n % 7, 3);
+  return (
+    <View style={{ alignItems: 'center', gap: 8 }}>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        {[0, 1, 2].map((i) => (
+          <Star key={i} on={i < stars} size={26} />
+        ))}
+      </View>
+      <Text style={{ color: t.text, fontWeight: '900', fontSize: 18 }}>8 of 10</Text>
+      <View style={{ paddingHorizontal: 14, paddingVertical: 6, borderRadius: 10, backgroundColor: t.accent }}>
+        <Text style={{ color: INK_ON_ACCENT, fontWeight: '900', fontSize: 12 }}>Play again</Text>
+      </View>
+    </View>
+  );
+}
+
+function LevelsPreview() {
+  const { t } = useSite();
+  const n = useTick(800);
+  const open = 3 + (n % 4);
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, width: 4 * 38 + 18 }}>
+      {Array.from({ length: 8 }, (_, i) => {
+        const done = i < open;
+        const next = i === open;
+        return (
+          <View key={i} style={{ width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: next ? t.accent : t.surface, borderWidth: 1.5, borderColor: done ? t.right : next ? t.accentEdge : t.border, opacity: done || next ? 1 : 0.45 }}>
+            <Text style={{ color: next ? INK_ON_ACCENT : t.text, fontWeight: '900', fontSize: 14 }}>{i + 1}</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function DailyPreview() {
+  const { t } = useSite();
+  const n = useTick(700);
+  const day = n % 7;
+  return (
+    <View style={{ gap: 8, alignItems: 'center' }}>
+      <Text style={{ color: t.muted, fontWeight: '800', fontSize: 11, letterSpacing: 1 }}>TODAY</Text>
+      <View style={{ flexDirection: 'row', gap: 5 }}>
+        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
+          <View key={i} style={{ width: 22, height: 28, borderRadius: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: i < day ? t.right : i === day ? t.accent : t.surface }}>
+            <Text style={{ color: i <= day ? INK_ON_ACCENT : t.muted, fontWeight: '900', fontSize: 11 }}>{d}</Text>
+          </View>
+        ))}
+      </View>
+      <Text style={{ color: t.text, fontWeight: '800', fontSize: 13 }}>5 rounds · same for everyone</Text>
+    </View>
+  );
+}
+
 export const PREVIEWS: Record<Slug, () => React.JSX.Element> = {
   'memory-grid': MemoryPreview,
   'colour-clash': ClashPreview,
   'odd-one-out': OddPreview,
   'what-comes-next': NextPreview,
   'quiz-card': QuizPreview,
+  'quick-maths': MathsPreview,
+  'word-scramble': ScramblePreview,
+  'reaction-tap': ReactionPreview,
   'game-session': SessionPreview,
+  'game-hud': HudPreview,
+  'results-screen': ResultsPreview,
+  'level-picker': LevelsPreview,
+  'daily-challenge': DailyPreview,
 };

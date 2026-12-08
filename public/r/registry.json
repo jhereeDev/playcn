@@ -38,6 +38,48 @@
       "type": "registry:component",
       "title": "Game session",
       "description": "Turns any game into a run of rounds: progress, streak, auto-advance and a summary with Play again. Mix games per round."
+    },
+    {
+      "name": "quick-maths",
+      "type": "registry:component",
+      "title": "Quick maths",
+      "description": "A sum and four answers, with the near misses people really make. Seeded rounds, optional time limit, four operations."
+    },
+    {
+      "name": "word-scramble",
+      "type": "registry:component",
+      "title": "Word scramble",
+      "description": "Shuffled letter tiles to tap back into a word. Your own word list, anagrams accepted, optional time limit."
+    },
+    {
+      "name": "reaction-tap",
+      "type": "registry:component",
+      "title": "Reaction tap",
+      "description": "Wait for the signal, then tap. Reports the reaction time and catches a jump start."
+    },
+    {
+      "name": "game-hud",
+      "type": "registry:component",
+      "title": "Game HUD",
+      "description": "Lives, score, streak badge, round dots, a pausable timer bar and a 3-2-1 countdown. Stateless parts for any game."
+    },
+    {
+      "name": "results-screen",
+      "type": "registry:block",
+      "title": "Results screen",
+      "description": "The end of a run: a headline, stars that fill in, the numbers that matter, Play again and Share."
+    },
+    {
+      "name": "level-picker",
+      "type": "registry:block",
+      "title": "Level picker",
+      "description": "A grid of levels: done with stars, the next one open, the rest locked. Progress is plain data you store."
+    },
+    {
+      "name": "daily-challenge",
+      "type": "registry:block",
+      "title": "Daily challenge",
+      "description": "One short mixed run a day, the same for every player, seeded from the date. Streak from a list of days you store."
     }
   ]
 }

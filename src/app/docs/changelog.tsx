@@ -8,6 +8,20 @@ type Entry = { date: string; title: string; items: [Label, string][] };
 const ENTRIES: Entry[] = [
   {
     date: '8 December 2026',
+    title: 'More games, a HUD and blocks',
+    items: [
+      ['Added', 'Quick maths: a sum and up to four answers, with wrong choices built from common slips. Four operations, seeded, optional time limit.'],
+      ['Added', 'Word scramble: letter tiles to tap back into a word, from your own list. A different word from the list with the same letters counts as right.'],
+      ['Added', 'Reaction tap: wait for the signal, then tap. Reports the time, and catches a tap before the signal.'],
+      ['Added', 'Game HUD: lives, score, streak badge, round dots, a timer bar that pauses and a countdown, as separate parts.'],
+      ['Added', 'Blocks, whole screens to drop in: results screen, level picker and daily challenge. Daily challenge also installs the games it is built from.'],
+      ['Added', 'Short install names: with one registries line in components.json, npx shadcn@latest add @playcn/memory-grid. The full address still works.'],
+      ['Added', 'Theme builder: pick an accent, surfaces and a right and wrong pair, see measured contrast, copy a theme file.'],
+      ['Added', 'llms.txt: the whole registry on one page for coding agents.'],
+    ],
+  },
+  {
+    date: '8 December 2026',
     title: 'First release',
     items: [
       ['Added', 'Memory grid: seeded rounds, a fuse, right, wrong and missed marking, and an untimed mode for screen readers.'],
@@ -29,7 +43,7 @@ export default function Changelog() {
     <DocPage slug="changelog">
       <P>Newest first. Entries marked Breaking may need a change in your code after updating; everything else is safe to take.</P>
       {ENTRIES.map((e) => (
-        <View key={e.date} style={{ gap: 12 }}>
+        <View key={e.title} style={{ gap: 12 }}>
           <View style={{ gap: 2 }}>
             <Eyebrow>{e.date}</Eyebrow>
             <H2>{e.title}</H2>

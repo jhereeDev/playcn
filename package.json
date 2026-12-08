@@ -33,7 +33,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "jest",
+    "test": "jest && node --test cli/playcn.test.mjs",
     "typecheck": "tsc --noEmit",
     "registry": "node scripts/build-registry.mjs",
     "export:web": "node scripts/build-registry.mjs && expo export -p web",
@@ -44,7 +44,8 @@
     "preset": "jest-expo",
     "testPathIgnorePatterns": [
       "/node_modules/",
-      "/dist/"
+      "/dist/",
+      "/cli/"
     ],
     "setupFiles": [
       "<rootDir>/jest/setup.js"

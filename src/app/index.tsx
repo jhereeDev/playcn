@@ -10,7 +10,7 @@ import type { SessionSummary } from '../../registry/game-session/game-session.lo
 import { OddOneOut } from '../../registry/odd-one-out/odd-one-out';
 import { WhatComesNext } from '../../registry/what-comes-next/what-comes-next';
 import { PREVIEWS } from '../docs/previews';
-import { COMPONENTS, Command, Eyebrow, GitHubMark, H1, H2, Hover, INK_ON_ACCENT as INK, LinkButton, P, Page, REPO, SITE, useSite } from '../docs/ui';
+import { COMPONENTS, Command, Eyebrow, GitHubMark, H1, H2, Hover, INK_ON_ACCENT as INK, LinkButton, P, Page, REPO, useSite } from '../docs/ui';
 
 const FEATURES = [
   { label: 'You own it', title: 'Source, not a dependency', body: 'One command copies the files into your app. Change anything; there is no package to update or fork.' },
@@ -86,13 +86,13 @@ export default function Home() {
         <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 420, minWidth: 0, gap: 18 }}>
           <View style={{ flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: line, backgroundColor: panel }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.right }} />
-            <Text style={{ color: t.muted, fontSize: 13, fontWeight: '700' }}>6 components · free and MIT</Text>
+            <Text style={{ color: t.muted, fontSize: 13, fontWeight: '700' }}>{COMPONENTS.length} components · free and MIT</Text>
           </View>
           <H1 size={48}>Copy-paste games for React Native.</H1>
           <P>
             Playable, accessible game and quiz components for Expo. One command copies the source into your app, shadcn-style. You own the code; no package to install, no Tailwind needed.
           </P>
-          <Command text={`npx shadcn@latest add ${SITE}/r/memory-grid.json`} />
+          <Command text="npx shadcn@latest add @playcn/memory-grid" />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             <LinkButton primary label="Browse components" href="/memory-grid" />
             <LinkButton label="Star on GitHub" href={REPO} icon={<GitHubMark size={16} color={t.text} />} />

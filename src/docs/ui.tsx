@@ -24,7 +24,8 @@ const COMPONENTS_JSON = `{
   "rsc": false,
   "tsx": true,
   "tailwind": { "config": "", "css": "", "baseColor": "neutral", "cssVariables": true },
-  "aliases": { "components": "@/components", "utils": "@/lib/utils", "ui": "@/components/ui", "lib": "@/lib", "hooks": "@/hooks" }
+  "aliases": { "components": "@/components", "utils": "@/lib/utils", "ui": "@/components/ui", "lib": "@/lib", "hooks": "@/hooks" },
+  "registries": { "@playcn": "https://playcn.jhere.site/r/{name}.json" }
 }`;
 
 export const COMPONENTS = [
@@ -33,13 +34,21 @@ export const COMPONENTS = [
   { slug: 'odd-one-out', title: 'Odd one out', blurb: 'One shape differs by its shape, ink or fill. Always exactly one fair answer.', tag: 'Logic' },
   { slug: 'what-comes-next', title: 'What comes next', blurb: 'Number series and shape patterns with the last one missing.', tag: 'Patterns' },
   { slug: 'quiz-card', title: 'Quiz card', blurb: 'Your question, as multiple choice or typed. Typed answers forgive small slips.', tag: 'Quiz' },
+  { slug: 'quick-maths', title: 'Quick maths', blurb: 'A sum and four answers, with the near misses people really make.', tag: 'Numbers' },
+  { slug: 'word-scramble', title: 'Word scramble', blurb: 'Shuffled letter tiles. Tap them back into the word.', tag: 'Words' },
+  { slug: 'reaction-tap', title: 'Reaction tap', blurb: 'Wait for the signal, then tap. Measures the gap; catches a jump start.', tag: 'Reflex' },
   { slug: 'game-session', title: 'Game session', blurb: 'Any game as a run of rounds: progress, streak and a summary. Mix games into a warm-up.', tag: 'Wrapper' },
+  { slug: 'game-hud', title: 'Game HUD', blurb: 'Lives, score, streak, round dots, a timer bar and a countdown. Use one or all.', tag: 'Parts' },
+  { slug: 'results-screen', title: 'Results screen', blurb: 'The end of a run: a headline, stars, the numbers that matter, and Play again.', tag: 'Block' },
+  { slug: 'level-picker', title: 'Level picker', blurb: 'A grid of levels: done with stars, the next one open, the rest locked.', tag: 'Block' },
+  { slug: 'daily-challenge', title: 'Daily challenge', blurb: 'One short mixed run a day, the same for every player, seeded from the date.', tag: 'Block' },
 ] as const;
 export type Slug = (typeof COMPONENTS)[number]['slug'];
 
 export const DOCS = [
   { slug: 'getting-started', title: 'Getting started', blurb: 'What you need, the one-time setup, and your first game on screen.' },
   { slug: 'theming', title: 'Theming', blurb: 'Eleven colours restyle every component. Light, dark, or your own.' },
+  { slug: 'theme-builder', title: 'Theme builder', blurb: 'Pick an accent, surfaces and a right and wrong pair. Measured contrast, and a file to paste.' },
   { slug: 'rounds', title: 'Rounds and seeds', blurb: 'A round is plain data: seed it, store it, replay it, or write your own.' },
   { slug: 'accessibility', title: 'Accessibility', blurb: 'What each game does for screen readers and colour-blind players, and what it does not do yet.' },
   { slug: 'updating', title: 'Updating', blurb: 'How to take a newer version of code you own, and what counts as a breaking change.' },
@@ -706,17 +715,18 @@ export function Steps({ steps }: { steps: { title: string; body: ReactNode }[] }
 }
 
 export function Install({ slug, files }: { slug: string; files: string[] }) {
-  const cmd = `npx shadcn@latest add ${SITE}/r/${slug}.json\nnpx expo install ${NEEDS}`;
+  const cmd = `npx shadcn@latest add @playcn/${slug}\nnpx expo install ${NEEDS}`;
   return (
     <>
       <H2>Install</H2>
       <Code copy={cmd}>{cmd}</Code>
       <P small>
-        The first line writes {files.join(', ')} to playcn/ in your components folder. The second adds the four libraries it uses at the versions your Expo SDK expects; most Expo apps already have them. No Tailwind needed.
+        The first line writes {files.join(', ')} to playcn/ in your components folder. The second adds the four libraries playcn components use, at the versions your Expo SDK expects; most Expo apps already have them. No Tailwind needed.
       </P>
       <P small>Already installed another playcn component? The CLI asks whether to overwrite shared files such as theme.ts. They are the same files, so either answer works, unless you edited yours.</P>
       <P small>First time using the shadcn CLI in this app? Save this as components.json in the project root:</P>
       <Code copy={COMPONENTS_JSON}>{COMPONENTS_JSON}</Code>
+      <P small>The registries line is what makes the short @playcn name work. Without it, give the CLI the full address instead: {SITE}/r/{slug}.json.</P>
       <P small>Keep cssVariables set to true. With false, the CLI rewrites every string in the files as if it were Tailwind classes, which breaks the SVG shapes and icons.</P>
     </>
   );

@@ -66,7 +66,7 @@ export default function Rounds() {
   return (
     <DocPage slug="rounds">
       <P>
-        Each of the five games is split in two: a component that draws and animates, and a logic file with no React in it. The logic file makes a round, checks it and scores it. A round is a small plain object, so it can be logged, stored as JSON, sent from a server, or written by hand.
+        Each game is split in two: a component that draws and animates, and a logic file with no React in it. The logic file makes a round, checks it and scores it. A round is a small plain object, so it can be logged, stored as JSON, sent from a server, or written by hand.
       </P>
       <H2>Same seed, same round</H2>
       <P>Pick a seed. The round is the same every time, on every device.</P>
@@ -80,7 +80,7 @@ export default function Rounds() {
         }
         code={call}
       />
-      <P small>Leave the seed out and every round is random. The five games take seed as a prop too, for when you do not need the round itself.</P>
+      <P small>Leave the seed out and every round is random. The games take seed as a prop too, for when you do not need the round itself.</P>
       <H2>The functions that make rounds</H2>
       <Rows rows={MAKERS} />
       <H2>A daily puzzle</H2>
@@ -88,7 +88,7 @@ export default function Rounds() {
       <Code copy={DAILY}>{DAILY}</Code>
       <H2>Store, replay and score</H2>
       <P>
-        Each of the five games has a round prop that plays an exact round. Its logic file also exports roundProblem, which says why a round cannot be played or returns null; assertRound, which throws that reason; and a score function that takes the round and the answer.
+        Each game has a round prop that plays an exact round. Its logic file also exports roundProblem, which says why a round cannot be played or returns null; assertRound, which throws that reason; and a score function that takes the round and the answer.
       </P>
       <Code copy={STORE}>{STORE}</Code>
       <Note label="Stored rounds and updates">A stored round is read by the code you have installed. If an update changes a round's shape, the changelog marks it as breaking, and roundProblem finds the stored rounds that no longer play.</Note>

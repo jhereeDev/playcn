@@ -2,7 +2,7 @@ import { Code, DocPage, H2, LinkButton, Note, P, Rows, Steps } from '../../docs/
 
 const UPDATE = `git add components/playcn
 git commit -m "Before updating playcn"
-npx shadcn@latest add https://playcn.jhere.site/r/memory-grid.json --overwrite
+npx shadcn@latest add @playcn/memory-grid --overwrite
 git diff`;
 
 const LABELS: [string, string, string][] = [

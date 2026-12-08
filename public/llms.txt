@@ -1,0 +1,63 @@
+# playcn
+
+> Copy-paste game and quiz components for React Native and Expo, shadcn-style. One command copies a component's TypeScript source into the app; there is no playcn package to depend on. Free, MIT.
+
+## How to install a component
+
+1. The app needs a components.json in its root (the shadcn CLI reads it). A minimal one for Expo, with the playcn registry:
+
+```json
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "new-york",
+  "rsc": false,
+  "tsx": true,
+  "tailwind": { "config": "", "css": "", "baseColor": "neutral", "cssVariables": true },
+  "aliases": { "components": "@/components", "utils": "@/lib/utils", "ui": "@/components/ui", "lib": "@/lib", "hooks": "@/hooks" },
+  "registries": { "@playcn": "https://playcn.jhere.site/r/{name}.json" }
+}
+```
+
+Keep cssVariables true: with false the CLI rewrites string literals as Tailwind classes and breaks the SVG paths.
+
+2. `npx shadcn@latest add @playcn/<name>` writes the files to playcn/ inside the components folder. Without the registries line, use the full address: `npx shadcn@latest add https://playcn.jhere.site/r/<name>.json`.
+3. `npx expo install react-native-reanimated react-native-worklets react-native-svg expo-haptics` adds the libraries the components use, at the versions the Expo SDK expects. Do not npm-install them at latest.
+4. Import from the components folder, for example `import { MemoryGrid } from '@/components/playcn/memory-grid'`.
+
+Built on Expo SDK 58, React Native 0.88, Reanimated 4. Plain React Native styles and a theme object: no Tailwind, no NativeWind.
+
+## Games
+
+- [Memory grid](https://playcn.jhere.site/memory-grid): Squares light up, go dark, and are tapped from memory. Seeded rounds, haptics, light and dark, screen-reader mode. Install: `npx shadcn@latest add @playcn/memory-grid` (registry item: https://playcn.jhere.site/r/memory-grid.json). Files: memory-grid.tsx, memory-grid.logic.ts, theme.ts.
+- [Colour clash](https://playcn.jhere.site/colour-clash): A colour's name printed in another colour's ink. Name the ink before reading wins. Reaction time, optional time limit, custom inks. Install: `npx shadcn@latest add @playcn/colour-clash` (registry item: https://playcn.jhere.site/r/colour-clash.json). Files: colour-clash.tsx, colour-clash.logic.ts, answer-clock.tsx, theme.ts.
+- [Odd one out](https://playcn.jhere.site/odd-one-out): A row of shapes where exactly one differs by shape, ink or fill. Always one fair answer, with the reason shown. Install: `npx shadcn@latest add @playcn/odd-one-out` (registry item: https://playcn.jhere.site/r/odd-one-out.json). Files: odd-one-out.tsx, odd-one-out.logic.ts, glyphs.ts, glyph.tsx, answer-clock.tsx, theme.ts.
+- [Quiz card](https://playcn.jhere.site/quiz-card): Your question as multiple choice or typed. Typed answers forgive case, accents and small typos; strict on numbers. Install: `npx shadcn@latest add @playcn/quiz-card` (registry item: https://playcn.jhere.site/r/quiz-card.json). Files: quiz-card.tsx, quiz-card.logic.ts, answer-clock.tsx, theme.ts.
+- [What comes next](https://playcn.jhere.site/what-comes-next): Number series and shape patterns with the last one missing. Near-miss choices and the rule said plainly. Install: `npx shadcn@latest add @playcn/what-comes-next` (registry item: https://playcn.jhere.site/r/what-comes-next.json). Files: what-comes-next.tsx, what-comes-next.logic.ts, glyphs.ts, glyph.tsx, answer-clock.tsx, theme.ts.
+- [Quick maths](https://playcn.jhere.site/quick-maths): A sum and four answers, with the near misses people really make. Seeded rounds, optional time limit, four operations. Install: `npx shadcn@latest add @playcn/quick-maths` (registry item: https://playcn.jhere.site/r/quick-maths.json). Files: quick-maths.tsx, quick-maths.logic.ts, answer-clock.tsx, theme.ts.
+- [Word scramble](https://playcn.jhere.site/word-scramble): Shuffled letter tiles to tap back into a word. Your own word list, anagrams accepted, optional time limit. Install: `npx shadcn@latest add @playcn/word-scramble` (registry item: https://playcn.jhere.site/r/word-scramble.json). Files: word-scramble.tsx, word-scramble.logic.ts, answer-clock.tsx, theme.ts.
+- [Reaction tap](https://playcn.jhere.site/reaction-tap): Wait for the signal, then tap. Reports the reaction time and catches a jump start. Install: `npx shadcn@latest add @playcn/reaction-tap` (registry item: https://playcn.jhere.site/r/reaction-tap.json). Files: reaction-tap.tsx, reaction-tap.logic.ts, theme.ts.
+
+## Around the game
+
+- [Game session](https://playcn.jhere.site/game-session): Turns any game into a run of rounds: progress, streak, auto-advance and a summary with Play again. Mix games per round. Install: `npx shadcn@latest add @playcn/game-session` (registry item: https://playcn.jhere.site/r/game-session.json). Files: game-session.tsx, game-session.logic.ts, theme.ts.
+- [Game HUD](https://playcn.jhere.site/game-hud): Lives, score, streak badge, round dots, a pausable timer bar and a 3-2-1 countdown. Stateless parts for any game. Install: `npx shadcn@latest add @playcn/game-hud` (registry item: https://playcn.jhere.site/r/game-hud.json). Files: game-hud.tsx, game-hud.logic.ts, theme.ts.
+
+## Blocks (whole screens)
+
+- [Results screen](https://playcn.jhere.site/results-screen): The end of a run: a headline, stars that fill in, the numbers that matter, Play again and Share. Install: `npx shadcn@latest add @playcn/results-screen` (registry item: https://playcn.jhere.site/r/results-screen.json). Files: results-screen.tsx, results-screen.logic.ts, theme.ts.
+- [Level picker](https://playcn.jhere.site/level-picker): A grid of levels: done with stars, the next one open, the rest locked. Progress is plain data you store. Install: `npx shadcn@latest add @playcn/level-picker` (registry item: https://playcn.jhere.site/r/level-picker.json). Files: level-picker.tsx, level-picker.logic.ts, theme.ts.
+- [Daily challenge](https://playcn.jhere.site/daily-challenge): One short mixed run a day, the same for every player, seeded from the date. Streak from a list of days you store. Install: `npx shadcn@latest add @playcn/daily-challenge` (registry item: https://playcn.jhere.site/r/daily-challenge.json). Files: daily-challenge.tsx, daily-challenge.logic.ts, theme.ts. Also installs: game-session, colour-clash, odd-one-out, what-comes-next.
+
+## Guides
+
+- [Getting started](https://playcn.jhere.site/docs/getting-started)
+- [Theming](https://playcn.jhere.site/docs/theming): every component takes `theme` (colours laid over light or dark) and `scheme` ('light' | 'dark').
+- [Rounds and seeds](https://playcn.jhere.site/docs/rounds): a round is plain data; the same seed gives the same round.
+- [Accessibility](https://playcn.jhere.site/docs/accessibility)
+- [Updating](https://playcn.jhere.site/docs/updating)
+- [Changelog](https://playcn.jhere.site/docs/changelog)
+
+## Machine-readable
+
+- Registry index: https://playcn.jhere.site/r/registry.json
+- Source: https://github.com/jhereeDev/playcn

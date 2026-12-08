@@ -1,0 +1,15 @@
+{
+  "name": "playcn",
+  "version": "0.1.0",
+  "description": "Copy playcn game components into an Expo / React Native app. No components.json, no Tailwind.",
+  "type": "module",
+  "bin": { "playcn": "bin/playcn.mjs" },
+  "files": ["bin"],
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node --test" },
+  "keywords": ["react-native", "expo", "games", "quiz", "components", "shadcn", "registry"],
+  "homepage": "https://playcn.jhere.site",
+  "repository": { "type": "git", "url": "git+https://github.com/jhereeDev/playcn.git", "directory": "cli" },
+  "author": "Jheremiah Figueroa",
+  "license": "MIT"
+}

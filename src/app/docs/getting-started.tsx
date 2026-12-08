@@ -6,10 +6,11 @@ const COMPONENTS_JSON = `{
   "rsc": false,
   "tsx": true,
   "tailwind": { "config": "", "css": "", "baseColor": "neutral", "cssVariables": true },
-  "aliases": { "components": "@/components", "utils": "@/lib/utils", "ui": "@/components/ui", "lib": "@/lib", "hooks": "@/hooks" }
+  "aliases": { "components": "@/components", "utils": "@/lib/utils", "ui": "@/components/ui", "lib": "@/lib", "hooks": "@/hooks" },
+  "registries": { "@playcn": "https://playcn.jhere.site/r/{name}.json" }
 }`;
 
-const ADD = 'npx shadcn@latest add https://playcn.jhere.site/r/memory-grid.json';
+const ADD = 'npx shadcn@latest add @playcn/memory-grid';
 const LIBS = 'npx expo install react-native-reanimated react-native-worklets react-native-svg expo-haptics';
 
 const USE = `import { useState } from 'react';
@@ -30,7 +31,7 @@ export function Warmup() {
 
 const FILES: [string, string, string][] = [
   ['<name>.tsx', 'every component', 'The component: what is drawn, the taps, the animation.'],
-  ['<name>.logic.ts', 'every component', 'The rules, with no React in them. For the five games: make a round, check it, score it. For the game session: the run and its summary.'],
+  ['<name>.logic.ts', 'every component', 'The rules, with no React in them. For a game: make a round, check it, score it. For the game session, the HUD and the blocks: the sums behind them.'],
   ['theme.ts', 'every component', 'The colours, light and dark. The same file in every component.'],
   ['answer-clock.tsx', 'colour clash, odd one out, what comes next, quiz card', 'The time limit and its fuse bar.'],
   ['glyphs.ts, glyph.tsx', 'odd one out, what comes next', 'The shapes and how they are drawn.'],
@@ -50,7 +51,7 @@ export default function GettingStarted() {
             title: 'Add components.json, once per app',
             body: (
               <>
-                <P small>The shadcn CLI reads this file to learn where your components live. Save it in the project root. It assumes the @/ import alias that new Expo apps come with; if yours differs, change the aliases to match.</P>
+                <P small>The shadcn CLI reads this file to learn where your components live. Save it in the project root. It assumes the @/ import alias that new Expo apps come with; if yours differs, change the aliases to match. The registries line teaches the CLI the short @playcn name; without it, use the full address, https://playcn.jhere.site/r/memory-grid.json.</P>
                 <Code copy={COMPONENTS_JSON}>{COMPONENTS_JSON}</Code>
                 <Note label="Keep cssVariables true">With false, the CLI rewrites every string in the files as if it were Tailwind classes, which breaks the SVG shapes and icons.</Note>
               </>

@@ -51,7 +51,7 @@ export type DocSlug = (typeof DOCS)[number]['slug'];
 
 export type SchemeChoice = 'system' | PlaycnScheme;
 const STORE = 'playcn-scheme';
-const SchemeContext = createContext<{ choice: SchemeChoice; setChoice: (c: SchemeChoice) => void }>({ choice: 'system', setChoice: () => {} });
+const SchemeContext = createContext<{ choice: SchemeChoice; scheme: PlaycnScheme; setChoice: (c: SchemeChoice) => void }>({ choice: 'system', scheme: 'light', setChoice: () => {} });
 
 /** The saved choice on web; storage can be missing or blocked, which reads as no choice. */
 function loadChoice(): SchemeChoice {
@@ -81,13 +81,16 @@ export function SiteScheme({ children }: { children: ReactNode }) {
     setChoiceState(c);
     saveChoice(c);
   }, []);
-  return <SchemeContext.Provider value={{ choice, setChoice }}>{children}</SchemeContext.Provider>;
+  // Resolved here, once for the whole site. The system scheme is only known after mount on web, so a hook that
+  // resolved it in every component would paint each newly opened page light first: a flash on every navigation.
+  const system = usePlaycnScheme();
+  const scheme = choice === 'system' ? system : choice;
+  return <SchemeContext.Provider value={{ choice, scheme, setChoice }}>{children}</SchemeContext.Provider>;
 }
 
 /** The scheme the site is showing, its theme, and the switch. Pass `scheme` to every demo so it follows the site. */
 export function useSite() {
-  const { choice, setChoice } = useContext(SchemeContext);
-  const scheme = usePlaycnScheme(choice === 'system' ? undefined : choice);
+  const { choice, scheme, setChoice } = useContext(SchemeContext);
   const t = usePlaycnTheme(undefined, scheme);
   const dark = scheme === 'dark';
   return {

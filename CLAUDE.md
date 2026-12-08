@@ -1,7 +1,7 @@
 # playcn
 
 Copy-paste game and quiz components for React Native / Expo, shadcn-style: one command copies a playable
-component's source into the user's app. Free, MIT. Built by Jhere under ScaleLabs AI. Orchestrated from the AIOS
+component's source into the user's app. Free, MIT. Built by Jheremiah Figueroa (Jhere). Orchestrated from the AIOS
 at `D:/Jhere-dev/projects/playcn/` (status, spec, validation gate).
 
 ## Layout

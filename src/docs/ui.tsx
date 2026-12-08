@@ -1,18 +1,22 @@
-// The docs site's building blocks: the page frame, code blocks with copy, the install steps and the props table.
-// Docs-only; nothing here ships to users.
+// The docs site's building blocks: the site scheme, the page frame (header, nav, footer), code blocks with copy,
+// the playground (stage, controls, live code), the install steps and the props table. Docs-only; nothing here ships
+// to users.
 
 import * as Clipboard from 'expo-clipboard';
-import { Link } from 'expo-router';
+import { Link, usePathname } from 'expo-router';
 import Head from 'expo-router/head';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, ScrollView, Text, View, type PressableProps, type PressableStateCallbackType, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Circle, Path } from 'react-native-svg';
 
-import { usePlaycnScheme, usePlaycnTheme } from '../../registry/memory-grid/theme';
+import { usePlaycnScheme, usePlaycnTheme, type PlaycnScheme } from '../../registry/memory-grid/theme';
 
 export const SITE = 'https://playcn.jhere.site';
-export const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'ui-monospace, SFMono-Regular, Menlo, monospace' });
+export const REPO = 'https://github.com/jhereeDev/playcn';
+export const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' });
 const NEEDS = 'react-native-reanimated react-native-worklets react-native-svg expo-haptics';
+export const INK_ON_ACCENT = '#17181A';
 
 const COMPONENTS_JSON = `{
   "$schema": "https://ui.shadcn.com/schema.json",
@@ -24,35 +28,176 @@ const COMPONENTS_JSON = `{
 }`;
 
 export const COMPONENTS = [
-  { slug: 'memory-grid', title: 'Memory grid', blurb: 'Squares light up and go dark. Tap the ones that were lit.' },
-  { slug: 'colour-clash', title: 'Colour clash', blurb: "A colour's name in another colour's ink. Name the ink before reading wins." },
-  { slug: 'odd-one-out', title: 'Odd one out', blurb: 'One shape differs by its shape, ink or fill. Always exactly one fair answer.' },
-  { slug: 'what-comes-next', title: 'What comes next', blurb: 'Number series and shape patterns with the last one missing.' },
-  { slug: 'quiz-card', title: 'Quiz card', blurb: 'Your question, as multiple choice or typed. Typed answers forgive small slips.' },
-  { slug: 'game-session', title: 'Game session', blurb: 'Any game as a run of rounds: progress, streak and a summary. Mix games into a warm-up.' },
+  { slug: 'memory-grid', title: 'Memory grid', blurb: 'Squares light up and go dark. Tap the ones that were lit.', tag: 'Memory' },
+  { slug: 'colour-clash', title: 'Colour clash', blurb: "A colour's name in another colour's ink. Name the ink before reading wins.", tag: 'Focus' },
+  { slug: 'odd-one-out', title: 'Odd one out', blurb: 'One shape differs by its shape, ink or fill. Always exactly one fair answer.', tag: 'Logic' },
+  { slug: 'what-comes-next', title: 'What comes next', blurb: 'Number series and shape patterns with the last one missing.', tag: 'Patterns' },
+  { slug: 'quiz-card', title: 'Quiz card', blurb: 'Your question, as multiple choice or typed. Typed answers forgive small slips.', tag: 'Quiz' },
+  { slug: 'game-session', title: 'Game session', blurb: 'Any game as a run of rounds: progress, streak and a summary. Mix games into a warm-up.', tag: 'Wrapper' },
 ] as const;
+export type Slug = (typeof COMPONENTS)[number]['slug'];
 
-function Copy({ text, label }: { text: string; label: string }) {
-  const t = usePlaycnTheme();
+// ---------- site scheme: system, light or dark, remembered on web ----------
+
+export type SchemeChoice = 'system' | PlaycnScheme;
+const STORE = 'playcn-scheme';
+const SchemeContext = createContext<{ choice: SchemeChoice; setChoice: (c: SchemeChoice) => void }>({ choice: 'system', setChoice: () => {} });
+
+/** The saved choice on web; storage can be missing or blocked, which reads as no choice. */
+function loadChoice(): SchemeChoice {
+  if (Platform.OS !== 'web') return 'system';
+  let saved: string | null = null;
+  try {
+    saved = window.localStorage.getItem(STORE);
+  } catch {}
+  return saved === 'light' || saved === 'dark' ? saved : 'system';
+}
+
+function saveChoice(c: SchemeChoice) {
+  if (Platform.OS !== 'web') return;
+  try {
+    if (c === 'system') window.localStorage.removeItem(STORE);
+    else window.localStorage.setItem(STORE, c);
+  } catch {}
+}
+
+export function SiteScheme({ children }: { children: ReactNode }) {
+  const [choice, setChoiceState] = useState<SchemeChoice>('system');
+  // Read after mount, so the static HTML and the first browser render agree.
+  useEffect(() => {
+    setChoiceState(loadChoice());
+  }, []);
+  const setChoice = useCallback((c: SchemeChoice) => {
+    setChoiceState(c);
+    saveChoice(c);
+  }, []);
+  return <SchemeContext.Provider value={{ choice, setChoice }}>{children}</SchemeContext.Provider>;
+}
+
+/** The scheme the site is showing, its theme, and the switch. Pass `scheme` to every demo so it follows the site. */
+export function useSite() {
+  const { choice, setChoice } = useContext(SchemeContext);
+  const scheme = usePlaycnScheme(choice === 'system' ? undefined : choice);
+  const t = usePlaycnTheme(undefined, scheme);
+  const dark = scheme === 'dark';
+  return {
+    scheme,
+    t,
+    dark,
+    choice,
+    setChoice,
+    // Three clear steps: the stage sits below the ground, panels above it.
+    ground: dark ? '#0F1211' : '#F4F4F0',
+    panel: dark ? '#181C1A' : '#FFFFFF',
+    stage: dark ? '#090B0A' : '#E6E7E1',
+    line: dark ? '#2B322E' : '#DCDDD6',
+    // Gold as text: the accent fill is too light to read on the light ground (2:1), so text uses a darker gold.
+    gold: dark ? '#F7C948' : '#7A5A00',
+  };
+}
+
+export const hovered = (s: PressableStateCallbackType) => Boolean((s as PressableStateCallbackType & { hovered?: boolean }).hovered);
+
+type Look = (s: { hovered: boolean; pressed: boolean }) => StyleProp<ViewStyle>;
+
+/**
+ * A pressable that tracks hover and press itself and takes its style as `look`. expo-router's <Link asChild> merges
+ * a child's `style` as an object, which drops a style function, so links use this instead of Pressable.
+ */
+export function Hover({ look, children, ...rest }: Omit<PressableProps, 'style' | 'children'> & { look: Look; children: ReactNode }) {
+  const [h, setH] = useState(false);
+  const [p, setP] = useState(false);
+  return (
+    <Pressable
+      {...rest}
+      onHoverIn={(e) => {
+        setH(true);
+        rest.onHoverIn?.(e);
+      }}
+      onHoverOut={(e) => {
+        setH(false);
+        rest.onHoverOut?.(e);
+      }}
+      onPressIn={(e) => {
+        setP(true);
+        rest.onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        setP(false);
+        rest.onPressOut?.(e);
+      }}
+      style={look({ hovered: h, pressed: p })}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+// ---------- type ----------
+
+/** The mono, upper-case label: eyebrows, control names, stats. */
+export function Eyebrow({ children, color }: { children: ReactNode; color?: string }) {
+  const { t } = useSite();
+  return <Text style={{ color: color ?? t.muted, fontFamily: MONO, fontSize: 11, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase' }}>{children}</Text>;
+}
+
+export function H1({ children, size = 40 }: { children: ReactNode; size?: number }) {
+  const { t } = useSite();
+  return (
+    <Text accessibilityRole="header" aria-level={1} style={{ color: t.text, fontSize: size, lineHeight: Math.round(size * 1.12), fontWeight: '900', letterSpacing: -1 }}>
+      {children}
+    </Text>
+  );
+}
+
+export function H2({ children }: { children: ReactNode }) {
+  const { t } = useSite();
+  return (
+    <Text accessibilityRole="header" aria-level={2} style={{ color: t.text, fontSize: 24, lineHeight: 30, fontWeight: '800', letterSpacing: -0.4, marginTop: 20 }}>
+      {children}
+    </Text>
+  );
+}
+
+export function P({ children, small }: { children: ReactNode; small?: boolean }) {
+  const { t } = useSite();
+  return <Text style={{ color: t.muted, fontSize: small ? 14 : 17, lineHeight: small ? 21 : 26, maxWidth: 720 }}>{children}</Text>;
+}
+
+// ---------- controls ----------
+
+function Copy({ text, label, compact }: { text: string; label: string; compact?: boolean }) {
+  const { t } = useSite();
   const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (!done) return;
+    const id = setTimeout(() => setDone(false), 1400);
+    return () => clearTimeout(id);
+  }, [done]);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={done ? 'Copied' : label}
       onPress={async () => {
         await Clipboard.setStringAsync(text);
         setDone(true);
-        setTimeout(() => setDone(false), 1400);
       }}
-      style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, backgroundColor: t.accent }}
+      style={(s) => ({
+        paddingHorizontal: compact ? 10 : 12,
+        paddingVertical: compact ? 6 : 7,
+        borderRadius: 10,
+        backgroundColor: done ? t.right : t.accent,
+        opacity: s.pressed ? 0.8 : 1,
+        transform: [{ translateY: s.pressed ? 1 : hovered(s) ? -1 : 0 }],
+      })}
     >
-      <Text style={{ color: '#17181A', fontWeight: '800', fontSize: 13 }}>{done ? 'Copied' : 'Copy'}</Text>
+      <Text style={{ color: done ? t.onRight : INK_ON_ACCENT, fontWeight: '800', fontSize: 13 }}>{done ? 'Copied ✓' : 'Copy'}</Text>
     </Pressable>
   );
 }
 
 export function Code({ children, copy }: { children: string; copy?: string }) {
-  const dark = usePlaycnScheme() === 'dark';
+  const { dark } = useSite();
   return (
     <View style={{ backgroundColor: dark ? '#0B0E0C' : '#17181A', borderRadius: 16, padding: 16 }}>
       {copy ? (
@@ -60,85 +205,379 @@ export function Code({ children, copy }: { children: string; copy?: string }) {
           <Copy text={copy} label="Copy code" />
         </View>
       ) : null}
-      <Text selectable style={{ color: '#E9EAE4', fontFamily: MONO, fontSize: 13, lineHeight: 20, paddingRight: copy ? 64 : 0 }}>
-        {children}
-      </Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingRight: copy ? 72 : 0 }}>
+        <Text selectable style={{ color: '#E9EAE4', fontFamily: MONO, fontSize: 13, lineHeight: 20 }}>
+          {children}
+        </Text>
+      </ScrollView>
     </View>
   );
 }
 
-export function H2({ children }: { children: string }) {
-  const t = usePlaycnTheme();
+/** One command on one line, with copy: the hero's install chip. */
+export function Command({ text }: { text: string }) {
+  const { dark, line } = useSite();
   return (
-    <Text accessibilityRole="header" style={{ color: t.text, fontSize: 22, fontWeight: '800', marginTop: 12 }}>
-      {children}
-    </Text>
-  );
-}
-
-export function P({ children, small }: { children: ReactNode; small?: boolean }) {
-  const t = usePlaycnTheme();
-  return <Text style={{ color: t.muted, fontSize: small ? 14 : 16, lineHeight: small ? 20 : 23 }}>{children}</Text>;
-}
-
-export function Page({ title, description, children }: { title: string; description: string; children: ReactNode }) {
-  const t = usePlaycnTheme();
-  const dark = usePlaycnScheme() === 'dark';
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: dark ? '#141816' : '#EEEFEA' }}>
-      <Head>
-        <title>{title}</title>
-        <meta name="description" content={description} />
-      </Head>
-      <ScrollView contentContainerStyle={{ padding: 24, gap: 16, maxWidth: 760, width: '100%', alignSelf: 'center' }}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', rowGap: 10 }}>
-          <Link href="/" asChild>
-            <Pressable accessibilityRole="link" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: t.accent, borderBottomWidth: 4, borderBottomColor: t.accentEdge }} />
-              <Text style={{ color: t.text, fontSize: 20, fontWeight: '900' }}>playcn</Text>
-            </Pressable>
-          </Link>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 6 }}>
-            {COMPONENTS.map((c) => (
-              <Link key={c.slug} href={`/${c.slug}`} style={{ color: t.muted, fontSize: 14, fontWeight: '700' }}>
-                {c.title}
-              </Link>
-            ))}
-          </View>
-        </View>
-        {children}
-        <Text style={{ color: t.muted, fontSize: 13, marginTop: 24, marginBottom: 12 }}>
-          Built by ScaleLabs AI. Free and MIT. Logic is pure TypeScript with tests; every round is plain data you can seed, store and replay.
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: dark ? '#0B0E0C' : '#17181A', borderRadius: 14, paddingLeft: 14, paddingRight: 8, paddingVertical: 8, borderWidth: 1, borderColor: line, alignSelf: 'stretch', maxWidth: 620 }}>
+      <Text style={{ color: '#9AA39C', fontFamily: MONO, fontSize: 13 }}>$</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }}>
+        <Text selectable style={{ color: '#E9EAE4', fontFamily: MONO, fontSize: 13, lineHeight: 20 }}>
+          {text}
         </Text>
       </ScrollView>
-    </SafeAreaView>
+      <Copy text={text} label="Copy install command" compact />
+    </View>
   );
 }
 
-/** Where a component is played on its page. */
-export function Stage({ children }: { children: ReactNode }) {
-  const dark = usePlaycnScheme() === 'dark';
-  return <View style={{ backgroundColor: dark ? '#0E1210' : '#E2E3DC', borderRadius: 24, paddingVertical: 28, paddingHorizontal: 16, alignItems: 'center', gap: 18 }}>{children}</View>;
-}
-
-export function Button({ label, onPress }: { label: string; onPress: () => void }) {
-  const t = usePlaycnTheme();
+export function Button({ label, onPress, primary }: { label: string; onPress: () => void; primary?: boolean }) {
+  const { t, line } = useSite();
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={{ paddingHorizontal: 18, paddingVertical: 11, borderRadius: 14, borderWidth: 2, borderColor: t.border }}>
-      <Text style={{ color: t.text, fontWeight: '800', fontSize: 15 }}>{label}</Text>
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={(s) => ({
+        paddingHorizontal: 18,
+        paddingVertical: 11,
+        borderRadius: 14,
+        borderWidth: primary ? 0 : 2,
+        borderColor: hovered(s) ? t.muted : line,
+        backgroundColor: primary ? t.accent : 'transparent',
+        borderBottomWidth: primary ? 4 : 2,
+        borderBottomColor: primary ? t.accentEdge : hovered(s) ? t.muted : line,
+        transform: [{ translateY: s.pressed ? 2 : 0 }],
+      })}
+    >
+      <Text style={{ color: primary ? INK_ON_ACCENT : t.text, fontWeight: '800', fontSize: 15 }}>{label}</Text>
     </Pressable>
   );
 }
 
-export function Toggle({ label, a11y, on, onChange }: { label: string; a11y: string; on: boolean; onChange: (v: boolean) => void }) {
-  const t = usePlaycnTheme();
+/** A link styled as a button; external links open in a new tab on web. */
+export function LinkButton({ label, href, primary, icon }: { label: string; href: string; primary?: boolean; icon?: ReactNode }) {
+  const { t, line } = useSite();
+  const external = href.startsWith('http');
   return (
-    <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={a11y} onPress={() => onChange(!on)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+    <Link href={href as never} asChild {...(external ? { target: '_blank', rel: 'noopener' } : {})}>
+      <Hover
+        accessibilityRole="link"
+        look={(s) => ({
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 8,
+          paddingHorizontal: 18,
+          paddingVertical: 12,
+          borderRadius: 14,
+          backgroundColor: primary ? t.accent : 'transparent',
+          borderWidth: primary ? 0 : 2,
+          borderColor: s.hovered ? t.muted : line,
+          borderBottomWidth: primary ? 4 : 2,
+          borderBottomColor: primary ? t.accentEdge : s.hovered ? t.muted : line,
+          transform: [{ translateY: s.pressed ? 2 : s.hovered ? -1 : 0 }],
+        })}
+      >
+        {icon}
+        <Text style={{ color: primary ? INK_ON_ACCENT : t.text, fontWeight: '800', fontSize: 15 }}>{label}</Text>
+      </Hover>
+    </Link>
+  );
+}
+
+export function Toggle({ label, a11y, on, onChange }: { label: string; a11y: string; on: boolean; onChange: (v: boolean) => void }) {
+  const { t } = useSite();
+  return (
+    <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={a11y} onPress={() => onChange(!on)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'flex-start' }}>
       <View style={{ width: 40, height: 24, borderRadius: 12, padding: 3, backgroundColor: on ? t.right : t.border, alignItems: on ? 'flex-end' : 'flex-start' }}>
         <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: '#FFFFFF' }} />
       </View>
       <Text style={{ color: t.text, fontSize: 14, fontWeight: '600' }}>{label}</Text>
     </Pressable>
+  );
+}
+
+/** aria-pressed for web; React Native's types do not list it, react-native-web passes it through. */
+const PRESSED = (on: boolean) => ({ 'aria-pressed': on }) as object;
+
+/** A row of mutually exclusive choices: the playground's main control. */
+export function Segmented<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: readonly { value: T; label: string }[]; onChange: (v: T) => void }) {
+  const { t, stage } = useSite();
+  return (
+    <View style={{ gap: 8 }}>
+      <Eyebrow>{label}</Eyebrow>
+      <View role="group" aria-label={label} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, backgroundColor: stage, borderRadius: 12, padding: 4, alignSelf: 'flex-start' }}>
+        {options.map((o) => {
+          const on = o.value === value;
+          return (
+            <Pressable
+              key={String(o.value)}
+              // Toggle buttons, not radios: a button answers Enter and Space on web with no extra key handling.
+              role="button"
+              {...PRESSED(on)}
+              accessibilityState={{ selected: on }}
+              onPress={() => {
+                if (!on) onChange(o.value);
+              }}
+              style={(s) => ({
+                paddingHorizontal: 12,
+                paddingVertical: 7,
+                borderRadius: 9,
+                backgroundColor: on ? t.surface : hovered(s) ? t.surface + '80' : 'transparent',
+                borderBottomWidth: on ? 2 : 0,
+                borderBottomColor: t.border,
+              })}
+            >
+              <Text style={{ color: on ? t.text : t.muted, fontWeight: on ? '800' : '600', fontSize: 13 }}>{o.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** A number that changes: streak, score. */
+export function Stat({ label, value }: { label: string; value: string | number }) {
+  const { t } = useSite();
+  return (
+    <View style={{ alignItems: 'center', minWidth: 64 }}>
+      <Text style={{ color: t.text, fontSize: 22, fontWeight: '900', fontVariant: ['tabular-nums'] }}>{value}</Text>
+      <Eyebrow>{label}</Eyebrow>
+    </View>
+  );
+}
+
+// ---------- icons ----------
+
+export function GitHubMark({ size = 18, color }: { size?: number; color: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityElementsHidden importantForAccessibility="no">
+      <Path
+        fill={color}
+        d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.4-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"
+      />
+    </Svg>
+  );
+}
+
+function SchemeIcon({ choice, color }: { choice: SchemeChoice; color: string }) {
+  if (choice === 'dark') {
+    return (
+      <Svg width={16} height={16} viewBox="0 0 24 24">
+        <Path fill={color} d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1Z" />
+      </Svg>
+    );
+  }
+  if (choice === 'light') {
+    return (
+      <Svg width={16} height={16} viewBox="0 0 24 24">
+        <Circle cx={12} cy={12} r={4.5} fill={color} />
+        <Path stroke={color} strokeWidth={2} strokeLinecap="round" d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={16} height={16} viewBox="0 0 24 24">
+      <Circle cx={12} cy={12} r={8.5} stroke={color} strokeWidth={2} fill="none" />
+      <Path fill={color} d="M12 3.5a8.5 8.5 0 0 1 0 17Z" />
+    </Svg>
+  );
+}
+
+// ---------- page frame ----------
+
+const NEXT_CHOICE: Record<SchemeChoice, SchemeChoice> = { system: 'light', light: 'dark', dark: 'system' };
+const CHOICE_LABEL: Record<SchemeChoice, string> = { system: 'Auto', light: 'Light', dark: 'Dark' };
+
+function Header() {
+  const { t, choice, setChoice, ground, panel, line } = useSite();
+  const path = usePathname();
+  const [open, setOpen] = useState(false);
+  const current = COMPONENTS.find((c) => path === `/${c.slug}`);
+  const icon = (s: { hovered?: boolean }) => ({ width: 36, height: 36, borderRadius: 10, alignItems: 'center' as const, justifyContent: 'center' as const, backgroundColor: s.hovered ? t.surface : 'transparent' });
+  return (
+    <View style={{ backgroundColor: ground, borderBottomWidth: 1, borderBottomColor: line, zIndex: 10 }}>
+      <View style={{ maxWidth: 1120, width: '100%', alignSelf: 'center', paddingHorizontal: 20, height: 60, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <Link href="/" asChild>
+          <Hover accessibilityRole="link" accessibilityLabel="playcn home" look={() => ({ flexDirection: 'row', alignItems: 'center', gap: 10 })}>
+            <View style={{ width: 26, height: 26, borderRadius: 8, backgroundColor: t.accent, borderBottomWidth: 4, borderBottomColor: t.accentEdge }} />
+            <Text style={{ color: t.text, fontSize: 20, fontWeight: '900', letterSpacing: -0.4 }}>playcn</Text>
+          </Hover>
+        </Link>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <View>
+            <Pressable
+              role="button"
+              aria-expanded={open}
+              accessibilityLabel={current ? `Components menu, on ${current.title}` : 'Components menu'}
+              onPress={() => setOpen((v) => !v)}
+              style={(st) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 12, borderRadius: 10, backgroundColor: open || hovered(st) ? t.surface : 'transparent' })}
+            >
+              <Text style={{ color: t.text, fontSize: 14, fontWeight: '700' }}>Components</Text>
+              <Svg width={12} height={12} viewBox="0 0 12 12" style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
+                <Path d="M2.5 4.5 6 8l3.5-3.5" stroke={t.muted} strokeWidth={1.8} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+              </Svg>
+            </Pressable>
+            {open ? (
+              <>
+                {/* Anything outside the menu closes it. Sized to cover the page from inside the header. */}
+                <Pressable accessibilityLabel="Close menu" onPress={() => setOpen(false)} style={{ position: 'absolute', top: -200, left: -4000, width: 8000, height: 6000 }} />
+                <View style={{ position: 'absolute', top: 44, right: 0, width: 280, backgroundColor: panel, borderRadius: 16, borderWidth: 1, borderColor: line, padding: 6, gap: 2 }}>
+                  {COMPONENTS.map((c) => {
+                    const on = c.slug === current?.slug;
+                    return (
+                      <Link key={c.slug} href={`/${c.slug}`} asChild>
+                        <Hover
+                          accessibilityRole="link"
+                          aria-current={on ? 'page' : undefined}
+                          onPress={() => setOpen(false)}
+                          look={(st) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, backgroundColor: on || st.hovered ? t.surface : 'transparent' })}
+                        >
+                          <Text style={{ color: t.text, fontSize: 15, fontWeight: on ? '800' : '600' }}>{c.title}</Text>
+                          <Text style={{ color: t.muted, fontFamily: MONO, fontSize: 10, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' }}>{c.tag}</Text>
+                        </Hover>
+                      </Link>
+                    );
+                  })}
+                </View>
+              </>
+            ) : null}
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Colour scheme: ${CHOICE_LABEL[choice]}. Switch to ${CHOICE_LABEL[NEXT_CHOICE[choice]]}`}
+            onPress={() => setChoice(NEXT_CHOICE[choice])}
+            style={(st) => icon({ hovered: hovered(st) })}
+          >
+            <SchemeIcon choice={choice} color={t.text} />
+          </Pressable>
+          <Link href={REPO as never} asChild target="_blank" rel="noopener">
+            <Hover accessibilityRole="link" accessibilityLabel="playcn on GitHub" look={icon}>
+              <GitHubMark size={18} color={t.text} />
+            </Hover>
+          </Link>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function Footer() {
+  const { t, line } = useSite();
+  return (
+    <View style={{ borderTopWidth: 1, borderTopColor: line, marginTop: 40, paddingTop: 24, paddingBottom: 12, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 16 }}>
+      <View style={{ gap: 6, flexShrink: 1, maxWidth: 520 }}>
+        <Text style={{ color: t.text, fontWeight: '900', fontSize: 16 }}>playcn</Text>
+        <Text style={{ color: t.muted, fontSize: 13, lineHeight: 19 }}>
+          Free and MIT. Built by Jheremiah Figueroa. Logic is pure TypeScript with tests; every round is plain data you can seed, store and replay.
+        </Text>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
+        <Link href={REPO as never} target="_blank" rel="noopener" style={{ color: t.text, fontSize: 14, fontWeight: '700' }}>
+          GitHub ↗
+        </Link>
+        <Link href={`${REPO}/blob/main/LICENSE` as never} target="_blank" rel="noopener" style={{ color: t.muted, fontSize: 14, fontWeight: '700' }}>
+          MIT licence
+        </Link>
+      </View>
+    </View>
+  );
+}
+
+export function Page({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+  const { ground, dark } = useSite();
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: ground }}>
+      <Head>
+        <title>{title}</title>
+        <meta name="description" content={description} />
+        <meta name="theme-color" content={ground} />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+      </Head>
+      <Header />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 28, paddingBottom: 24, gap: 16, maxWidth: 1120, width: '100%', alignSelf: 'center' }}>
+        {children}
+        <Footer />
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+// ---------- component pages ----------
+
+/** A component page's title block. */
+export function Intro({ slug, children }: { slug: Slug; children: ReactNode }) {
+  const c = COMPONENTS.find((x) => x.slug === slug)!;
+  const { gold } = useSite();
+  return (
+    <View style={{ gap: 10 }}>
+      <Eyebrow color={gold}>{c.tag}</Eyebrow>
+      <H1>{c.title}</H1>
+      <P>{children}</P>
+    </View>
+  );
+}
+
+/** Where a component is played. */
+export function Stage({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const { stage } = useSite();
+  return <View style={[{ backgroundColor: stage, borderRadius: 24, paddingVertical: 28, paddingHorizontal: 16, alignItems: 'center', gap: 18 }, style]}>{children}</View>;
+}
+
+/**
+ * The demo beside its controls and the code they produce. Side by side when there is room, stacked on a phone; the
+ * wrap is plain flexbox, so the static HTML and the browser lay it out the same.
+ */
+export function Playground({ stage, controls, code }: { stage: ReactNode; controls: ReactNode; code: string }) {
+  const { panel, line } = useSite();
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
+      <View style={{ flexGrow: 3, flexShrink: 1, flexBasis: 460, minWidth: 0 }}>
+        <Stage>{stage}</Stage>
+      </View>
+      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 300, minWidth: 0, gap: 18, backgroundColor: panel, borderRadius: 24, padding: 20, borderWidth: 1, borderColor: line }}>
+        <Eyebrow>Playground</Eyebrow>
+        {controls}
+        <View style={{ gap: 8 }}>
+          <Eyebrow>Your code</Eyebrow>
+          <Code copy={code}>{code}</Code>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+type Attr = [name: string, value: string | number | boolean | undefined, fallback?: string | number | boolean];
+
+/** A component call as JSX, skipping props at their default. The last line is the callback, given whole. */
+export function jsx(name: string, attrs: Attr[], callback: string) {
+  const shown = attrs
+    .filter(([, v, d]) => v !== undefined && v !== d)
+    .map(([k, v]) => (typeof v === 'string' ? `${k}="${v}"` : v === true ? k : `${k}={${v}}`));
+  return `<${name}\n${[...shown, callback].map((a) => `  ${a}\n`).join('')}/>`;
+}
+
+export function PrevNext({ slug }: { slug: Slug }) {
+  const i = COMPONENTS.findIndex((c) => c.slug === slug);
+  const prev = COMPONENTS[i - 1];
+  const next = COMPONENTS[i + 1];
+  const { t, line } = useSite();
+  const card = (c: (typeof COMPONENTS)[number], dir: 'Previous' | 'Next') => (
+    <Link key={c.slug} href={`/${c.slug}`} asChild>
+      <Hover
+        accessibilityRole="link"
+        look={(s) => ({ flexGrow: 1, flexShrink: 1, flexBasis: 240, padding: 18, borderRadius: 18, borderWidth: 1, borderColor: s.hovered ? t.muted : line, gap: 4, alignItems: dir === 'Next' ? 'flex-end' : 'flex-start' })}
+      >
+        <Eyebrow>{dir}</Eyebrow>
+        <Text style={{ color: t.text, fontSize: 18, fontWeight: '800' }}>{dir === 'Next' ? `${c.title} →` : `← ${c.title}`}</Text>
+      </Hover>
+    </Link>
+  );
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 28 }}>
+      {prev ? card(prev, 'Previous') : null}
+      {next ? card(next, 'Next') : null}
+    </View>
   );
 }
 
@@ -160,17 +599,18 @@ export function Install({ slug, files }: { slug: string; files: string[] }) {
 }
 
 export function Props({ rows }: { rows: [string, string, string][] }) {
-  const t = usePlaycnTheme();
+  const { t, panel, line } = useSite();
   return (
     <>
       <H2>Props</H2>
-      <View style={{ backgroundColor: t.surface, borderRadius: 16, overflow: 'hidden' }}>
+      <View style={{ backgroundColor: panel, borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: line }}>
         {rows.map(([name, type, what], i) => (
-          <View key={name} style={{ padding: 14, gap: 4, borderTopWidth: i ? 1 : 0, borderTopColor: t.border }}>
-            <Text style={{ color: t.text, fontFamily: MONO, fontSize: 14, fontWeight: '700' }}>
-              {name} <Text style={{ color: t.muted, fontWeight: '400' }}>{type}</Text>
-            </Text>
-            <Text style={{ color: t.muted, fontSize: 14, lineHeight: 20 }}>{what}</Text>
+          <View key={name} style={{ padding: 14, borderTopWidth: i ? 1 : 0, borderTopColor: line, flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, rowGap: 4 }}>
+            <View style={{ flexBasis: 220, flexGrow: 1, flexShrink: 1 }}>
+              <Text style={{ color: t.text, fontFamily: MONO, fontSize: 14, fontWeight: '700' }}>{name}</Text>
+              <Text style={{ color: t.muted, fontFamily: MONO, fontSize: 12 }}>{type}</Text>
+            </View>
+            <Text style={{ color: t.muted, fontSize: 14, lineHeight: 20, flexBasis: 340, flexGrow: 3, flexShrink: 1 }}>{what}</Text>
           </View>
         ))}
       </View>
@@ -179,13 +619,15 @@ export function Props({ rows }: { rows: [string, string, string][] }) {
 }
 
 /**
- * A demo's round counter with at most one pending auto-advance. `onNext` runs on every advance, timed or not. Next, a reset and leaving the page all cancel it,
- * so a stale timer never skips the round on screen.
+ * A demo's round counter with at most one pending auto-advance. `onNext` runs on every advance, timed or not. Next,
+ * a reset and leaving the page all cancel it, so a stale timer never skips the round on screen.
  */
 export function useRounds(onNext?: () => void) {
   const [round, setRound] = useState(0);
   const hook = useRef(onNext);
-  hook.current = onNext;
+  useEffect(() => {
+    hook.current = onNext;
+  });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancel = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);

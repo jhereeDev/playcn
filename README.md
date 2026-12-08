@@ -75,4 +75,4 @@ npm run registry   # rebuild public/r/*.json from registry/
 
 ## Licence
 
-MIT. Built by ScaleLabs AI.
+MIT. Built by Jheremiah Figueroa.

@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { useState } from 'react';
+import { View } from 'react-native';
 
 import { ColourClash } from '../../registry/colour-clash/colour-clash';
-import type { ClashResult } from '../../registry/colour-clash/colour-clash.logic';
-import { usePlaycnTheme } from '../../registry/memory-grid/theme';
-import { Button, Code, H2, Install, P, Page, Props, Stage, Toggle } from '../docs/ui';
+import type { ClashAsk, ClashResult } from '../../registry/colour-clash/colour-clash.logic';
+import { Button, Code, H2, Install, Intro, jsx, P, Page, Playground, PrevNext, Props, Segmented, Stat, useRounds, useSite } from '../docs/ui';
 
 const USAGE = `import { useState } from 'react';
 import { ColourClash } from '@/components/playcn/colour-clash';
@@ -40,61 +39,90 @@ const PROPS: [string, string, string][] = [
 ];
 
 export default function ColourClashPage() {
-  const t = usePlaycnTheme();
-  const [round, setRound] = useState(0);
-  const [timed, setTimed] = useState(true);
+  const { scheme } = useSite();
+  const [limit, setLimit] = useState(3000);
+  const [ask, setAsk] = useState<ClashAsk | 'mixed'>('mixed');
+  const [choices, setChoices] = useState(4);
   const [streak, setStreak] = useState(0);
+  const [best, setBest] = useState(0);
   const [last, setLast] = useState<ClashResult | null>(null);
-  // One pending auto-advance at most. Next, the toggle and leaving the page all cancel it, so a stale timer never
-  // skips the round on screen.
-  const advance = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const cancel = () => {
-    if (advance.current) clearTimeout(advance.current);
-    advance.current = null;
-  };
-  useEffect(() => cancel, []);
-  const next = () => {
+  const { round, next, later, cancel } = useRounds(() => setLast(null));
+  const change = <T,>(set: (v: T) => void) => (v: T) => {
     cancel();
     setLast(null);
-    setRound((n) => n + 1);
+    set(v);
   };
   return (
     <Page title="Colour clash · playcn" description="A copy-paste Stroop colour game for React Native and Expo.">
-      <H2>Colour clash</H2>
-      <P>A colour's name, printed in another colour's ink. Name the ink before your reading habit does. Reports right or wrong and the reaction time, with an optional time limit.</P>
-      <Stage>
-        <View style={{ width: '100%', maxWidth: 420, alignSelf: 'center', gap: 14 }}>
-          <Text style={{ color: t.muted, fontSize: 14, fontWeight: '700', textAlign: 'center' }}>Streak {streak}</Text>
-          <ColourClash
-            key={`${round}-${timed}`}
-            timeLimitMs={timed ? 3000 : undefined}
-            onAnswer={(r) => {
-              setLast(r);
-              setStreak((s) => (r.correct ? s + 1 : 0));
-              // Keep it moving while someone is playing; after a timeout, wait for Next so an idle tab does not loop.
-              cancel();
-              if (r.timedOut) return;
-              advance.current = setTimeout(next, r.correct ? 900 : 2200);
-            }}
-          />
-        </View>
-        <Toggle
-          label="3-second limit"
-          a11y="Three-second time limit"
-          on={timed}
-          onChange={(v) => {
-            cancel();
-            setLast(null);
-            setTimed(v);
-          }}
-        />
-        <Button label={last ? 'Next' : 'Skip'} onPress={next} />
-      </Stage>
+      <Intro slug="colour-clash">A colour's name, printed in another colour's ink. Name the ink before your reading habit does. Reports right or wrong and the reaction time, with an optional time limit.</Intro>
+      <Playground
+        stage={
+          <>
+            <View style={{ flexDirection: 'row', gap: 24 }}>
+              <Stat label="Streak" value={streak} />
+              <Stat label="Best" value={best} />
+              <Stat label="Last" value={last && last.correct ? `${(last.ms / 1000).toFixed(2)}s` : '–'} />
+            </View>
+            <View style={{ width: '100%', maxWidth: 420 }}>
+              <ColourClash
+                key={`${round}-${limit}-${ask}-${choices}`}
+                scheme={scheme}
+                timeLimitMs={limit || undefined}
+                ask={ask}
+                choices={choices}
+                onAnswer={(r) => {
+                  setLast(r);
+                  setStreak((s) => {
+                    const n = r.correct ? s + 1 : 0;
+                    setBest((b) => Math.max(b, n));
+                    return n;
+                  });
+                  // Keep it moving while someone plays; after a timeout, wait for Next so an idle tab does not loop.
+                  if (!r.timedOut) later(r.correct ? 900 : 2200);
+                }}
+              />
+            </View>
+            <Button primary={last !== null} label={last ? 'Next' : 'Skip'} onPress={next} />
+          </>
+        }
+        controls={
+          <>
+            <Segmented label="Time limit" value={limit} options={[
+                { value: 0, label: 'Off' },
+                { value: 3000, label: '3s' },
+                { value: 5000, label: '5s' },
+                { value: 8000, label: '8s' },
+              ]} onChange={change(setLimit)} />
+            <Segmented
+              label="Ask for"
+              value={ask}
+              options={[
+                { value: 'mixed', label: 'Mixed' },
+                { value: 'ink', label: 'The ink' },
+                { value: 'word', label: 'The word' },
+              ]}
+              onChange={change(setAsk)}
+            />
+            <Segmented
+              label="Choices"
+              value={choices}
+              options={[
+                { value: 2, label: '2' },
+                { value: 3, label: '3' },
+                { value: 4, label: '4' },
+              ]}
+              onChange={change(setChoices)}
+            />
+          </>
+        }
+        code={jsx('ColourClash', [['timeLimitMs', limit, 0], ['ask', ask, 'mixed'], ['choices', choices, 4]], 'onAnswer={(r) => save(r)}')}
+      />
       <P small>Colour clash is a colour game: players who cannot tell the inks apart cannot play it by sight. Screen readers hear the word and the ink, an adapted version since the clash itself cannot be spoken; reaction times from it are not comparable with sighted play.</P>
       <Install slug="colour-clash" files={['colour-clash.tsx', 'colour-clash.logic.ts', 'answer-clock.tsx', 'theme.ts']} />
       <H2>Use</H2>
       <Code copy={USAGE}>{USAGE}</Code>
       <Props rows={PROPS} />
+      <PrevNext slug="colour-clash" />
     </Page>
   );
 }

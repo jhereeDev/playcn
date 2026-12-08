@@ -34,7 +34,7 @@ export const lightTheme: PlaycnTheme = {
   surface: '#FFFFFF',
   border: '#DCDDD5',
   text: '#17181A',
-  muted: '#6A6F77',
+  muted: '#5A5F66',
   accent: '#FFC72C',
   accentEdge: '#D99E00',
   accentSoft: '#FFF1BF',

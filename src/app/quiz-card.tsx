@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { usePlaycnTheme } from '../../registry/memory-grid/theme';
 import { QuizCard } from '../../registry/quiz-card/quiz-card';
 import type { QuizQuestion, QuizResult } from '../../registry/quiz-card/quiz-card.logic';
-import { Button, Code, H2, Install, P, Page, Props, Stage, Toggle, useRounds } from '../docs/ui';
+import { Button, Code, Eyebrow, H2, Install, Intro, jsx, P, Page, Playground, PrevNext, Props, Segmented, useRounds, useSite } from '../docs/ui';
 
 const QUESTIONS: QuizQuestion[] = [
   { prompt: 'Which planet has the shortest day?', answer: 'Jupiter', wrong: ['Mercury', 'Earth', 'Mars'], why: 'It spins once in under 10 hours.' },
@@ -45,51 +44,75 @@ const PROPS: [string, string, string][] = [
 ];
 
 export default function QuizCardPage() {
-  const t = usePlaycnTheme();
-  const [typed, setTyped] = useState(false);
+  const { scheme, t } = useSite();
+  const [mode, setMode] = useState<'choice' | 'type'>('choice');
+  const [limit, setLimit] = useState(0);
   const [last, setLast] = useState<QuizResult | null>(null);
+  const [right, setRight] = useState(0);
   const { round, next, later, cancel } = useRounds(() => setLast(null));
   const q = QUESTIONS[round % QUESTIONS.length];
+  const change = <T,>(set: (v: T) => void) => (v: T) => {
+    cancel();
+    setLast(null);
+    set(v);
+  };
   return (
     <Page title="Quiz card · playcn" description="A copy-paste quiz question card for React Native and Expo: multiple choice or typed.">
-      <H2>Quiz card</H2>
-      <P>One question you write, played as multiple choice or typed. Typed answers forgive case, accents, punctuation, a leading "the" and small typos in long words, and stay strict about numbers and short answers, where one letter changes the meaning.</P>
-      <Stage>
-        <View style={{ width: '100%', maxWidth: 460, alignSelf: 'center', gap: 14 }}>
-          <Text style={{ color: t.muted, fontSize: 14, fontWeight: '700', textAlign: 'center' }}>
-            Question {(round % QUESTIONS.length) + 1} of {QUESTIONS.length}
-          </Text>
-          <QuizCard
-            key={`${round}-${typed}`}
-            question={q}
-            mode={typed ? 'type' : 'choice'}
-            onAnswer={(r) => {
-              setLast(r);
-              // Typed answers stay up until Next, so there is time to read the spelling.
-              if (!typed) later(r.correct ? 1300 : 2800);
-            }}
-          />
-        </View>
-        <Toggle
-          label="Typed answers"
-          a11y="Typed answers"
-          on={typed}
-          onChange={(v) => {
-            cancel();
-            setLast(null);
-            setTyped(v);
-          }}
-        />
-        <Button
-          label={last ? 'Next' : 'Skip'}
-          onPress={next}
-        />
-      </Stage>
+      <Intro slug="quiz-card">One question you write, played as multiple choice or typed. Typed answers forgive case, accents, punctuation, a leading "the" and small typos in long words, and stay strict about numbers and short answers, where one letter changes the meaning.</Intro>
+      <Playground
+        stage={
+          <>
+            <View style={{ alignItems: 'center', gap: 2 }}>
+              <Eyebrow>
+                Question {(round % QUESTIONS.length) + 1} of {QUESTIONS.length} · {right} right
+              </Eyebrow>
+            </View>
+            <View style={{ width: '100%', maxWidth: 460 }}>
+              <QuizCard
+                key={`${round}-${mode}-${limit}`}
+                scheme={scheme}
+                question={q}
+                mode={mode}
+                timeLimitMs={limit || undefined}
+                onAnswer={(r) => {
+                  setLast(r);
+                  if (r.correct) setRight((n) => n + 1);
+                  // Typed answers stay up until Next, so there is time to read the spelling.
+                  if (mode === 'choice' && !r.timedOut) later(r.correct ? 1300 : 2800);
+                }}
+              />
+            </View>
+            {mode === 'type' && !last ? <Text style={{ color: t.muted, fontSize: 13, textAlign: 'center' }}>Try a typo: "jupitr" or "the pacfic".</Text> : null}
+            <Button primary={last !== null} label={last ? 'Next' : 'Skip'} onPress={next} />
+          </>
+        }
+        controls={
+          <>
+            <Segmented
+              label="Answer by"
+              value={mode}
+              options={[
+                { value: 'choice', label: 'Choosing' },
+                { value: 'type', label: 'Typing' },
+              ]}
+              onChange={change(setMode)}
+            />
+            <Segmented label="Time limit" value={limit} options={[
+                { value: 0, label: 'Off' },
+                { value: 5000, label: '5s' },
+                { value: 10000, label: '10s' },
+                { value: 20000, label: '20s' },
+              ]} onChange={change(setLimit)} />
+          </>
+        }
+        code={jsx('QuizCard', [['question', '{question}'], ['mode', mode === 'type' ? 'type' : undefined], ['timeLimitMs', limit, 0]], 'onAnswer={(r) => save(r)}').replace('question="{question}"', 'question={question}')}
+      />
       <P small>Questions are yours: playcn ships none. Right and wrong are shown with a tick or a cross as well as colour.</P>
       <Install slug="quiz-card" files={['quiz-card.tsx', 'quiz-card.logic.ts', 'answer-clock.tsx', 'theme.ts']} />
       <H2>Use</H2>
       <Code copy={USAGE}>{USAGE}</Code>
       <Props rows={PROPS} />
+      <PrevNext slug="quiz-card" />
     </Page>
   );
 }

@@ -5,8 +5,8 @@
 import * as Clipboard from 'expo-clipboard';
 import { Link, usePathname } from 'expo-router';
 import Head from 'expo-router/head';
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, Text, View, type PressableProps, type PressableStateCallbackType, type StyleProp, type ViewStyle } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Platform, Pressable, ScrollView, Text, useWindowDimensions, View, type PressableProps, type PressableStateCallbackType, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -36,6 +36,16 @@ export const COMPONENTS = [
   { slug: 'game-session', title: 'Game session', blurb: 'Any game as a run of rounds: progress, streak and a summary. Mix games into a warm-up.', tag: 'Wrapper' },
 ] as const;
 export type Slug = (typeof COMPONENTS)[number]['slug'];
+
+export const DOCS = [
+  { slug: 'getting-started', title: 'Getting started', blurb: 'What you need, the one-time setup, and your first game on screen.' },
+  { slug: 'theming', title: 'Theming', blurb: 'Eleven colours restyle every component. Light, dark, or your own.' },
+  { slug: 'rounds', title: 'Rounds and seeds', blurb: 'A round is plain data: seed it, store it, replay it, or write your own.' },
+  { slug: 'accessibility', title: 'Accessibility', blurb: 'What each game does for screen readers and colour-blind players, and what it does not do yet.' },
+  { slug: 'updating', title: 'Updating', blurb: 'How to take a newer version of code you own, and what counts as a breaking change.' },
+  { slug: 'changelog', title: 'Changelog', blurb: 'What changed, by date.' },
+] as const;
+export type DocSlug = (typeof DOCS)[number]['slug'];
 
 // ---------- site scheme: system, light or dark, remembered on web ----------
 
@@ -392,8 +402,39 @@ function Header() {
   const { t, choice, setChoice, ground, panel, line } = useSite();
   const path = usePathname();
   const [open, setOpen] = useState(false);
-  const current = COMPONENTS.find((c) => path === `/${c.slug}`);
+  const trigger = useRef<ComponentRef<typeof Pressable>>(null);
+  // Only read while the menu is open, which is after hydration, so the static HTML is unaffected.
+  const windowHeight = useWindowDimensions().height;
+  useEffect(() => {
+    if (!open || Platform.OS !== 'web') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      (trigger.current as { focus?: () => void } | null)?.focus?.();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
   const icon = (s: { hovered?: boolean }) => ({ width: 36, height: 36, borderRadius: 10, alignItems: 'center' as const, justifyContent: 'center' as const, backgroundColor: s.hovered ? t.surface : 'transparent' });
+  const item = (href: string, title: string, tag?: string) => {
+    const on = path === href;
+    return (
+      <Link key={href} href={href as never} asChild>
+        <Hover
+          accessibilityRole="link"
+          aria-current={on ? 'page' : undefined}
+          onPress={() => setOpen(false)}
+          look={(st) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 9, borderRadius: 10, backgroundColor: on || st.hovered ? t.surface : 'transparent' })}
+        >
+          <Text style={{ color: t.text, fontSize: 15, fontWeight: on ? '800' : '600' }}>{title}</Text>
+          {tag ? <Text style={{ color: t.muted, fontFamily: MONO, fontSize: 10, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' }}>{tag}</Text> : null}
+        </Hover>
+      </Link>
+    );
+  };
+  const group = (label: string) => (
+    <Text style={{ color: t.muted, fontFamily: MONO, fontSize: 10, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase', paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4 }}>{label}</Text>
+  );
   return (
     <View style={{ backgroundColor: ground, borderBottomWidth: 1, borderBottomColor: line, zIndex: 10 }}>
       <View style={{ maxWidth: 1120, width: '100%', alignSelf: 'center', paddingHorizontal: 20, height: 60, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
@@ -406,13 +447,14 @@ function Header() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <View>
             <Pressable
+              ref={trigger}
               role="button"
               aria-expanded={open}
-              accessibilityLabel={current ? `Components menu, on ${current.title}` : 'Components menu'}
+              accessibilityLabel="Docs and components menu"
               onPress={() => setOpen((v) => !v)}
               style={(st) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 12, borderRadius: 10, backgroundColor: open || hovered(st) ? t.surface : 'transparent' })}
             >
-              <Text style={{ color: t.text, fontSize: 14, fontWeight: '700' }}>Components</Text>
+              <Text style={{ color: t.text, fontSize: 14, fontWeight: '700' }}>Docs</Text>
               <Svg width={12} height={12} viewBox="0 0 12 12" style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
                 <Path d="M2.5 4.5 6 8l3.5-3.5" stroke={t.muted} strokeWidth={1.8} fill="none" strokeLinecap="round" strokeLinejoin="round" />
               </Svg>
@@ -421,23 +463,13 @@ function Header() {
               <>
                 {/* Anything outside the menu closes it. Sized to cover the page from inside the header. */}
                 <Pressable accessibilityLabel="Close menu" onPress={() => setOpen(false)} style={{ position: 'absolute', top: -200, left: -4000, width: 8000, height: 6000 }} />
-                <View style={{ position: 'absolute', top: 44, right: 0, width: 280, backgroundColor: panel, borderRadius: 16, borderWidth: 1, borderColor: line, padding: 6, gap: 2 }}>
-                  {COMPONENTS.map((c) => {
-                    const on = c.slug === current?.slug;
-                    return (
-                      <Link key={c.slug} href={`/${c.slug}`} asChild>
-                        <Hover
-                          accessibilityRole="link"
-                          aria-current={on ? 'page' : undefined}
-                          onPress={() => setOpen(false)}
-                          look={(st) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, backgroundColor: on || st.hovered ? t.surface : 'transparent' })}
-                        >
-                          <Text style={{ color: t.text, fontSize: 15, fontWeight: on ? '800' : '600' }}>{c.title}</Text>
-                          <Text style={{ color: t.muted, fontFamily: MONO, fontSize: 10, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' }}>{c.tag}</Text>
-                        </Hover>
-                      </Link>
-                    );
-                  })}
+                <View style={{ position: 'absolute', top: 44, right: -76, width: 280, maxHeight: Math.max(160, Math.min(560, windowHeight - 76)), backgroundColor: panel, borderRadius: 16, borderWidth: 1, borderColor: line, overflow: 'hidden' }}>
+                  <ScrollView contentContainerStyle={{ padding: 6, gap: 2 }}>
+                    {group('Guide')}
+                    {DOCS.map((d) => item(`/docs/${d.slug}`, d.title))}
+                    {group('Components')}
+                    {COMPONENTS.map((c) => item(`/${c.slug}`, c.title, c.tag))}
+                  </ScrollView>
                 </View>
               </>
             ) : null}
@@ -472,6 +504,12 @@ function Footer() {
         </Text>
       </View>
       <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
+        <Link href="/docs/getting-started" style={{ color: t.text, fontSize: 14, fontWeight: '700' }}>
+          Docs
+        </Link>
+        <Link href="/docs/changelog" style={{ color: t.text, fontSize: 14, fontWeight: '700' }}>
+          Changelog
+        </Link>
         <Link href={REPO as never} target="_blank" rel="noopener" style={{ color: t.text, fontSize: 14, fontWeight: '700' }}>
           GitHub ↗
         </Link>
@@ -557,13 +595,12 @@ export function jsx(name: string, attrs: Attr[], callback: string) {
   return `<${name}\n${[...shown, callback].map((a) => `  ${a}\n`).join('')}/>`;
 }
 
-export function PrevNext({ slug }: { slug: Slug }) {
-  const i = COMPONENTS.findIndex((c) => c.slug === slug);
-  const prev = COMPONENTS[i - 1];
-  const next = COMPONENTS[i + 1];
+type PagerItem = { href: string; title: string };
+
+function Pager({ prev, next }: { prev?: PagerItem; next?: PagerItem }) {
   const { t, line } = useSite();
-  const card = (c: (typeof COMPONENTS)[number], dir: 'Previous' | 'Next') => (
-    <Link key={c.slug} href={`/${c.slug}`} asChild>
+  const card = (c: PagerItem, dir: 'Previous' | 'Next') => (
+    <Link key={c.href} href={c.href as never} asChild>
       <Hover
         accessibilityRole="link"
         look={(s) => ({ flexGrow: 1, flexShrink: 1, flexBasis: 240, padding: 18, borderRadius: 18, borderWidth: 1, borderColor: s.hovered ? t.muted : line, gap: 4, alignItems: dir === 'Next' ? 'flex-end' : 'flex-start' })}
@@ -577,6 +614,90 @@ export function PrevNext({ slug }: { slug: Slug }) {
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 28 }}>
       {prev ? card(prev, 'Previous') : null}
       {next ? card(next, 'Next') : null}
+    </View>
+  );
+}
+
+export function PrevNext({ slug }: { slug: Slug }) {
+  const i = COMPONENTS.findIndex((c) => c.slug === slug);
+  const at = (n: number) => (COMPONENTS[n] ? { href: `/${COMPONENTS[n].slug}`, title: COMPONENTS[n].title } : undefined);
+  return <Pager prev={at(i - 1)} next={at(i + 1)} />;
+}
+
+// ---------- guide pages ----------
+
+/**
+ * A guide page: the list of guides beside the text. The list sits in a column when there is room and becomes two
+ * links per row above the text on a phone; plain flexbox, no breakpoint.
+ */
+export function DocPage({ slug, children }: { slug: DocSlug; children: ReactNode }) {
+  const { t, gold } = useSite();
+  const i = DOCS.findIndex((d) => d.slug === slug);
+  const doc = DOCS[i];
+  const at = (n: number) => (DOCS[n] ? { href: `/docs/${DOCS[n].slug}`, title: DOCS[n].title } : undefined);
+  return (
+    <Page title={`${doc.title} · playcn`} description={doc.blurb}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 40, rowGap: 20, alignItems: 'flex-start' }}>
+        <View role="navigation" aria-label="Guide" style={{ flexBasis: 190, flexGrow: 1, flexShrink: 1, gap: 8 }}>
+          <Eyebrow>Guide</Eyebrow>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+            {DOCS.map((d) => {
+              const on = d.slug === slug;
+              return (
+                <Link key={d.slug} href={`/docs/${d.slug}` as never} asChild>
+                  <Hover
+                    accessibilityRole="link"
+                    aria-current={on ? 'page' : undefined}
+                    look={(s) => ({ flexBasis: 150, flexGrow: 1, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: on || s.hovered ? t.surface : 'transparent' })}
+                  >
+                    <Text style={{ color: on ? t.text : t.muted, fontSize: 14, fontWeight: on ? '800' : '600' }}>{d.title}</Text>
+                  </Hover>
+                </Link>
+              );
+            })}
+          </View>
+        </View>
+        <View style={{ flexBasis: 520, flexGrow: 6, flexShrink: 1, minWidth: 0, maxWidth: 780, gap: 16 }}>
+          <View style={{ gap: 10 }}>
+            <Eyebrow color={gold}>Guide</Eyebrow>
+            <H1>{doc.title}</H1>
+            <P>{doc.blurb}</P>
+          </View>
+          {children}
+          <Pager prev={at(i - 1)} next={at(i + 1)} />
+        </View>
+      </View>
+    </Page>
+  );
+}
+
+/** A side note: something easy to get wrong. */
+export function Note({ label = 'Note', children }: { label?: string; children: ReactNode }) {
+  const { t, panel, line, gold } = useSite();
+  return (
+    <View style={{ backgroundColor: panel, borderRadius: 16, borderWidth: 1, borderColor: line, borderLeftWidth: 4, borderLeftColor: t.accent, padding: 14, gap: 4 }}>
+      <Eyebrow color={gold}>{label}</Eyebrow>
+      <Text style={{ color: t.text, fontSize: 14, lineHeight: 21 }}>{children}</Text>
+    </View>
+  );
+}
+
+/** Numbered steps, each a title and whatever goes under it. */
+export function Steps({ steps }: { steps: { title: string; body: ReactNode }[] }) {
+  const { t } = useSite();
+  return (
+    <View style={{ gap: 20 }}>
+      {steps.map((step, n) => (
+        <View key={step.title} style={{ flexDirection: 'row', gap: 14 }}>
+          <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: INK_ON_ACCENT, fontWeight: '900', fontSize: 14 }}>{n + 1}</Text>
+          </View>
+          <View style={{ flex: 1, minWidth: 0, gap: 10 }}>
+            <Text style={{ color: t.text, fontSize: 17, lineHeight: 28, fontWeight: '800' }}>{step.title}</Text>
+            {step.body}
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
@@ -599,10 +720,19 @@ export function Install({ slug, files }: { slug: string; files: string[] }) {
 }
 
 export function Props({ rows }: { rows: [string, string, string][] }) {
-  const { t, panel, line } = useSite();
   return (
     <>
       <H2>Props</H2>
+      <Rows rows={rows} />
+    </>
+  );
+}
+
+/** A table of name, type (or a short second line) and meaning. */
+export function Rows({ rows }: { rows: [string, string, string][] }) {
+  const { t, panel, line } = useSite();
+  return (
+    <>
       <View style={{ backgroundColor: panel, borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: line }}>
         {rows.map(([name, type, what], i) => (
           <View key={name} style={{ padding: 14, borderTopWidth: i ? 1 : 0, borderTopColor: line, flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, rowGap: 4 }}>

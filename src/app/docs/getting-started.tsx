@@ -85,6 +85,10 @@ export default function GettingStarted() {
       <Note label="Installing a second component">
         The CLI asks whether to overwrite shared files such as theme.ts. They are the same files, so either answer works, unless you edited yours: then say no.
       </Note>
+      <H2>With the playcn CLI</H2>
+      <P>No components.json at all: the playcn CLI copies the same files into components/playcn, leaves files you have edited alone unless you pass --overwrite, and prints the libraries to install. Run npx playcn list to see every component.</P>
+      <Code copy="npx playcn add memory-grid">npx playcn add memory-grid</Code>
+
       <H2>Without the CLI</H2>
       <P>Copy the files from registry/&lt;component&gt;/ in the GitHub repo into one folder, leaving out the tests, and install the four libraries. The result is the same.</P>
       <LinkButton label="Browse the source on GitHub" href="https://github.com/jhereeDev/playcn/tree/main/registry" />

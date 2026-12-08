@@ -90,8 +90,7 @@ npm run typecheck
 npm run registry   # rebuild public/r/*.json from registry/
 ```
 
-`cli/` holds a small CLI of its own (`npx playcn add <name>`), which needs no `components.json`. It is not on npm
-yet.
+`cli/` holds the source of the `playcn` CLI on npm (`npx playcn add <name>`), which needs no `components.json`.
 
 ## Licence
 

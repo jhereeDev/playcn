@@ -18,6 +18,7 @@ const ENTRIES: Entry[] = [
       ['Added', 'Short install names: with one registries line in components.json, npx shadcn@latest add @playcn/memory-grid. The full address still works.'],
       ['Added', 'Theme builder: pick an accent, surfaces and a right and wrong pair, see measured contrast, copy a theme file.'],
       ['Added', 'llms.txt: the whole registry on one page for coding agents.'],
+      ['Added', 'A CLI of its own on npm: npx playcn add memory-grid. It needs no components.json and writes each file exactly as published.'],
     ],
   },
   {
